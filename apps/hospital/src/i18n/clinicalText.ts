@@ -7,7 +7,7 @@ const EXACT_AR: Record<string, string> = {
   Dammam: 'الدمام',
   Makkah: 'مكة المكرمة',
   Khobar: 'الخبر',
-  'King Faisal Specialist Hospital': 'مستشفى الملك فيصل التخصصي',
+  'DHT Hospital': 'مستشفى DHT',
   'DHT Partner Hospital': 'مستشفى شريك لمنصة التوأم الصحي الرقمي',
 
   // Staff names, titles, departments

@@ -1266,10 +1266,12 @@ export function App() {
           }}
         >
           <view
-            className="m3-segmented"
+            className="m3-segmented "
             style={{
               margin: '10px 14px 6px 14px',
               flexDirection: isRtl ? 'row-reverse' : 'row',
+              boxSizing: 'border-box',
+              width: 'calc(100% - 28px)',
             }}
           >
             <view

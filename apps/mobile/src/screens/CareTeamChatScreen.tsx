@@ -158,9 +158,9 @@ export function CareTeamChatScreen({ lang, userId, onUnreadCleared }: Props) {
             <text className="dht-card-title" style={{ color: '#15803D', textAlign: isRtl ? 'right' : 'left' }}>
               ✚ {t.careTitle}
             </text>
-            <text className="dht-body" style={{ textAlign: isRtl ? 'right' : 'left' }}>
+            {/* <text className="dht-body" style={{ textAlign: isRtl ? 'right' : 'left' }}>
               {hospitalName}
-            </text>
+            </text> */}
             {threads.length > 1 ? (
               <view
                 className="dht-grid"

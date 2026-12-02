@@ -2768,7 +2768,7 @@ def _offline_hospital_chat_reply(req: HospitalChatRequest) -> HospitalChatRespon
                 "خدمة Gemini الذكية غير متصلة حالياً، ولم يتم إرفاق بيانات ملف مريض. "
                 "يرجى اختيار مريض أو التبديل إلى وضع القسم العام."
                 if is_ar
-                else "Live Gemini AI is offline, and no patient twin payload was provided. "
+                else "Live AI is offline, and no patient twin payload was provided. "
                 "Select a patient record or switch to global cohort mode."
             ) + action_suffix
             return HospitalChatResponse(

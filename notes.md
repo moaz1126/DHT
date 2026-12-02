@@ -62,4 +62,9 @@ GHC
 
 chat with a doctor  
 ai give a sussgestion about next thing 
+
+
+
 image upload
+whatsapp
+chat mobile clear

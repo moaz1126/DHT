@@ -506,7 +506,7 @@ export function HospitalAiChatPanel({
             >
               <Sparkles className="h-3 w-3" />
               {lastMeta.liveAi ? t.aiChat.liveAiBadge : t.aiChat.offlineEngineBadge}
-              {lastMeta.modelUsed ? ` • ${lastMeta.modelUsed}` : ''}
+              {/* {lastMeta.modelUsed ? ` • ${lastMeta.modelUsed}` : ''} */}
             </span>
           )}
 

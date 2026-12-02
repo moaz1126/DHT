@@ -418,7 +418,7 @@ export function CompanionChatScreen({
               <text className="dht-pill-text-active">{t.attachClose}</text>
             </view>
           </view>
-          <text className="dht-muted" style={{ marginBottom: '10px' }}>
+          <text className="dht-muted" style={{ marginBottom: '10px', marginTop: '10px', }}>
             {t.attachSheetHint}
           </text>
 
@@ -434,7 +434,7 @@ export function CompanionChatScreen({
             </view>
           </view>
 
-          <view
+          {/* <view
             className="dht-attach-option"
             style={{ flexDirection: isRtl ? 'row-reverse' : 'row' }}
             bindtap={() => {
@@ -456,9 +456,9 @@ export function CompanionChatScreen({
                   : t.attachFromPhoneHint}
               </text>
             </view>
-          </view>
+          </view> */}
 
-          {phoneUpload ? (
+          {/* {phoneUpload ? (
             <view className="dht-phone-upload-card">
               <text className="dht-muted">{t.phoneUploadCodeLabel}</text>
               <text className="dht-phone-code">{phoneUpload.code}</text>
@@ -490,9 +490,9 @@ export function CompanionChatScreen({
                 </view>
               </view>
             </view>
-          ) : null}
+          ) : null} */}
 
-          <view style={{ marginTop: '8px' }}>
+          {/* <view style={{ marginTop: '8px' }}>
             <text className="dht-muted">{t.attachPasteLabel}</text>
             <input
               className="dht-input"
@@ -514,7 +514,7 @@ export function CompanionChatScreen({
                 {pasteError}
               </text>
             ) : null}
-          </view>
+          </view> */}
         </view>
       ) : null}
 

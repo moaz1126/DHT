@@ -285,9 +285,9 @@ export function HomeScreen({
                     : `⚠ ${t.noFamilyContacts}`}
                 </text>
               </view>
-              <view className="dht-pill-compact" bindtap={onOpenFamilySettings}>
+              {/* <view className="dht-pill-compact" bindtap={onOpenFamilySettings}>
                 <text className="dht-pill-text-active">{t.manageFamilyBtn}</text>
-              </view>
+              </view> */}
             </view>
 
             {lastCheckInReply ? (
@@ -306,7 +306,7 @@ export function HomeScreen({
 
             <view
               className="dht-btn-dark"
-              style={{ width: '100%', marginTop: '0px', opacity: checkInBusy ? 0.65 : 1 }}
+              style={{ width: '100%', marginTop: '10px', opacity: checkInBusy ? 0.65 : 1 }}
               bindtap={onConfirmCheckIn}
             >
               <text className="dht-btn-text">

@@ -311,12 +311,12 @@ export function HospitalShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="px-4 py-3">
+        {/* <div className="px-4 py-3">
           <div className="flex items-center gap-2 rounded-xl bg-green-50 px-3 py-2 text-[11px] font-semibold text-green-800">
             <Building2 className="h-3.5 w-3.5 shrink-0 text-green-600" />
             <span className="truncate">{localizedHospitalName}</span>
           </div>
-        </div>
+        </div> */}
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
             {navItems.map((item) => {

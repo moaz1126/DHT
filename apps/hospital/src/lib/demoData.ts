@@ -36,7 +36,14 @@ export interface ExtendedPatient extends PatientRiskSummary {
   externalNutritionApp?: string;
   primaryPhysician?: string;
   timeline: PatientTimelinePoint[];
-  notes: { id: string; author: string; text: string; createdAt: string }[];
+  notes: {
+    id: string;
+    author: string;
+    text: string;
+    source?: 'clinician' | 'ai_patient_chat';
+    category?: 'symptom' | 'medication' | 'lifestyle' | 'ramadan' | 'general';
+    createdAt: string;
+  }[];
   ramadanReasoning?: string;
   ramadanReasoningAr?: string;
   ramadanPrecautions?: string[];
@@ -225,7 +232,7 @@ export function buildLocalClinicalReport(
   const latestFood = patient.foodLogs?.[patient.foodLogs.length - 1];
   const displayName = localizePatientName(patient, locale);
   const displayStaff = localizeText(staffName, locale);
-  const hospitalName = localizeText('King Faisal Specialist Hospital', locale);
+  const hospitalName = localizeText('DHT Hospital', locale);
 
   if (locale === 'ar') {
     const scopeTitle =
@@ -387,7 +394,7 @@ export function buildLocalClinicalReport(
       `Active Model Phase: ${
         patient.lastPrediction?.phase === 'personalized_lstm'
           ? `14-Day+ Personalized LSTM (${patient.lastPrediction.trainingDaysCount} days trained)`
-          : `Gemini Baseline (${patient.lastPrediction?.trainingDaysCount ?? 1}/14 days)`
+          : `Ai Baseline (${patient.lastPrediction?.trainingDaysCount ?? 1}/14 days)`
       }`,
       ...(patient.timeline.length >= 2
         ? [

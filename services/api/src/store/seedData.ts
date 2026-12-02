@@ -1069,7 +1069,7 @@ export function backfillDemoSeedFieldsIfMissing(store: SqliteStore = getStore())
 }
 
 /**
- * Seeds King Faisal Specialist Hospital, staff accounts (scrypt hashed),
+ * Seeds DHT Hospital, staff accounts (scrypt hashed),
  * 6 demo patients (p-101..p-106) with 7-day histories, alerts, and notes if empty,
  * or non-destructively backfills missing bilingual/movement fields on existing demo data.
  */
@@ -1089,8 +1089,8 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
   store.runInTransaction(() => {
     store.saveHospital({
       id: 'h1',
-      name: 'King Faisal Specialist Hospital',
-      nameAr: 'مستشفى الملك فيصل التخصصي',
+      name: 'DHT Hospital',
+      nameAr: 'مستشفى DHT',
       type: 'hospital',
       country: 'SA',
       city: 'Riyadh',
@@ -1109,7 +1109,7 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
         title: 'Chief Medical Information Officer',
         department: 'Hospital Administration',
         hospitalId: 'h1',
-        hospitalName: 'King Faisal Specialist Hospital',
+        hospitalName: 'DHT Hospital',
         role: 'super_admin' as const,
         active: true,
         createdBy: 'system',
@@ -1123,7 +1123,7 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
         title: 'Chief Cardiologist',
         department: 'Cardiology & Chronic Care',
         hospitalId: 'h1',
-        hospitalName: 'King Faisal Specialist Hospital',
+        hospitalName: 'DHT Hospital',
         role: 'physician' as const,
         createdAt: now,
       },
@@ -1135,7 +1135,7 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
         title: 'Endocrinology Consultant',
         department: 'Diabetes & Ramadan Metabolism',
         hospitalId: 'h1',
-        hospitalName: 'King Faisal Specialist Hospital',
+        hospitalName: 'DHT Hospital',
         role: 'physician' as const,
         createdAt: now,
       },
@@ -1147,7 +1147,7 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
         title: 'Senior Triage Coordinator',
         department: 'Remote Patient Monitoring',
         hospitalId: 'h1',
-        hospitalName: 'King Faisal Specialist Hospital',
+        hospitalName: 'DHT Hospital',
         role: 'hospital_admin' as const,
         createdAt: now,
       },

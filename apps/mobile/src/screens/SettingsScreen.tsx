@@ -160,7 +160,7 @@ const HEALTH_AI_SETTINGS: SettingMeta[] = [
     glyph: '💬',
     bg: '#DCFCE7',
     color: '#15803D',
-    en: 'Gemini Health Companion',
+    en: 'Ai Health Companion',
     enSub: 'Ask questions grounded in your daily vitals',
     ar: 'المساعد الصحي Gemini',
     arSub: 'محادثة ذكية مبنية على قراءاتك اليومية',
@@ -264,7 +264,7 @@ function SettingSection({
 
   return (
     <CollapsibleSection title={title} glyph="⚙" isRtl={isRtl}>
-      <view className="dht-settings-group" style={{ marginBottom: '0px' }}>
+      <view className="dht-settings-group" style={{ marginBottom: '0px', marginTop: '10px' }}>
         {items.map((item, idx) => {
           const enabled =
             item.key === 'emergencyCheckin'
@@ -661,7 +661,7 @@ export function SettingsScreen({
           glyph="👤"
           isRtl={isRtl}
         >
-        <view className="dht-card-soft-green">
+        <view className="dht-card-soft-green" style={{ marginTop: '10px' }}>
           <view
             className="dht-row"
             style={{ flexDirection: isRtl ? 'row-reverse' : 'row', gap: '12px' }}
@@ -1302,7 +1302,7 @@ export function SettingsScreen({
           glyph="🌐"
           isRtl={isRtl}
         >
-        <view className="dht-card" style={{ marginBottom: '0px' }}>
+        <view className="dht-card" style={{ marginBottom: '0px', marginTop: '10px' }}>
           <text
             className="dht-settings-title"
             style={{ textAlign: isRtl ? 'right' : 'left', marginBottom: '10px' }}
@@ -1340,7 +1340,7 @@ export function SettingsScreen({
           glyph="👨‍👩‍👧"
           isRtl={isRtl}
         >
-        <view className="dht-card" style={{ marginBottom: '0px' }}>
+        <view className="dht-card" style={{ marginBottom: '0px', marginTop: '10px' }}>
           <text
             className="dht-muted"
             style={{ textAlign: isRtl ? 'right' : 'left', marginBottom: '10px' }}
@@ -1475,7 +1475,7 @@ export function SettingsScreen({
           glyph="🆘"
           isRtl={isRtl}
         >
-        <view className="dht-card" style={{ marginBottom: '12px' }}>
+        <view className="dht-card" style={{ marginBottom: '12px', marginTop: '10px' }}>
           <view
             className="dht-row"
             style={{ flexDirection: isRtl ? 'row-reverse' : 'row', marginBottom: '8px' }}
@@ -1792,7 +1792,7 @@ export function SettingsScreen({
 
         {/* Account Security / Change Password */}
         <CollapsibleSection title={t.securitySection} glyph="🔐" isRtl={isRtl}>
-        <view className="dht-card" style={{ marginBottom: '0px' }}>
+        <view className="dht-card" style={{ marginBottom: '0px', marginTop: '10px' }}>
           <view
             className="dht-row"
             style={{ flexDirection: isRtl ? 'row-reverse' : 'row', marginBottom: '12px' }}

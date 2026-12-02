@@ -65,7 +65,7 @@ const en = {
     clear: 'Clear',
   },
   login: {
-    networkBadge: 'King Faisal Specialist Hospital • Connected Care Network',
+    networkBadge: 'DHT Hospital • Connected Care Network',
     heroTitle: 'Predictive Chronic Care, Built for Clinical Teams.',
     heroSubtitle:
       'Monitor patient vitals, 14-day personalized LSTM twins, sleep-aware emergency check-ins, and Ramadan fasting safety from a single unified workstation.',
@@ -415,7 +415,7 @@ const en = {
     chartGlucoseRisk: 'Glucose & AI Risk',
     chartSleep: 'Sleep Hours',
     chartMovement: 'Steps & Burn',
-    geminiAssessmentTitle: 'Gemini AI Clinical Assessment',
+    geminiAssessmentTitle: 'AI Clinical Assessment',
     fullReportStudioLink: 'Full Report Studio →',
     physicianNotesTitle: 'Physician Clinical Notes',
     notePlaceholder: 'Document clinical impression, Rx change, or follow-up...',
@@ -740,11 +740,11 @@ const en = {
     pageTitle: 'Hospital Clinician AI Assistant',
     pageSubtitle:
       'Ask cross-cohort clinical questions across all linked patients, triage high-risk alerts, and review Ramadan safety.',
-    globalTitle: 'Cohort Clinical Copilot',
+    globalTitle: 'Medical Copilot',
     globalSubtitle: 'Grounded across all linked hospital patient twins & live alerts',
     patientTitle: 'Patient Twin Clinical Copilot',
     patientSubtitle: 'Grounded strictly on this patient’s vitals, movement, sleep, food & notes',
-    liveAiBadge: 'Live Gemini AI',
+    liveAiBadge: 'Live AI',
     offlineEngineBadge: 'Local Clinical Engine',
     proposedActionsLabel: 'Proposed actions',
     clearChatBtn: 'Clear Chat',
@@ -839,7 +839,7 @@ const ar: Messages = {
     clear: 'مسح',
   },
   login: {
-    networkBadge: 'مستشفى الملك فيصل التخصصي • شبكة الرعاية المتصلة',
+    networkBadge: 'مستشفى DHT • شبكة الرعاية المتصلة',
     heroTitle: 'رعاية تنبؤية للأمراض المزمنة، مصممة للفرق الطبية.',
     heroSubtitle:
       'راقب العلامات الحيوية للمرضى، والتوأم الشخصي بالذكاء الاصطناعي لمدة 14 يوماً، وفحص الاطمئنان الذكي المرتبط بالنوم، وتقييم أمان صيام رمضان من منصة واحدة.',
@@ -1511,11 +1511,11 @@ const ar: Messages = {
     pageTitle: 'المساعد السريري الذكي للمستشفى',
     pageSubtitle:
       'اسأل أسئلة سريرية شاملة عبر جميع المرضى المرتبطين، فرز الحالات الحرجة، ومراجعة أمان صيام رمضان.',
-    globalTitle: 'المساعد السريري للفوج الطبي',
+    globalTitle: 'المساعد الطبي',
     globalSubtitle: 'مستند إلى بيانات جميع التوائم الصحية للمرضى والتنبيهات المباشرة',
     patientTitle: 'المساعد السريري لتوأم المريض',
     patientSubtitle: 'مستند حصرياً إلى القراءات الحيوية والحركة والنوم والتغذية وملاحظات هذا المريض',
-    liveAiBadge: 'Gemini AI حي',
+    liveAiBadge: 'AI حي',
     offlineEngineBadge: 'المحرك السريري المحلي',
     proposedActionsLabel: 'إجراءات مقترحة',
     clearChatBtn: 'مسح المحادثة',
@@ -1742,7 +1742,7 @@ export function translateGender(gender: 'male' | 'female' | undefined, locale: L
 
 export function translateModelPhase(phase: PredictionPhase | undefined, locale: Locale): string {
   if (locale === 'en') {
-    return phase === 'personalized_lstm' ? 'Personalized LSTM' : 'Gemini Baseline';
+    return phase === 'personalized_lstm' ? 'Personalized LSTM' : 'Ai Baseline';
   }
   return phase === 'personalized_lstm' ? 'نموذج LSTM الشخصي' : 'مرحلة الأساس Gemini';
 }

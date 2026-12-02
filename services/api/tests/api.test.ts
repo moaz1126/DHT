@@ -291,7 +291,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
   const store = getStore();
   store.saveHospital({
     id: 'h1',
-    name: 'King Faisal',
+    name: 'DHT',
     type: 'hospital',
     country: 'SA',
     city: 'Riyadh',
@@ -326,7 +326,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
     title: 'Physician',
     department: 'Cardiology',
     hospitalId: 'h1',
-    hospitalName: 'King Faisal',
+    hospitalName: 'DHT',
     role: 'physician',
   });
 
@@ -616,7 +616,7 @@ test('sleep-aware emergency check-in respects timezoneOffsetMinutes, pauses duri
 
   db.hospitals.set('h1', {
     id: 'h1',
-    name: 'King Faisal Clinic',
+    name: 'DHT',
     type: 'hospital',
     country: 'SA',
     city: 'Riyadh',
@@ -1749,7 +1749,7 @@ test('Arabic clinical reports, Hospital Clinician AI Chat (global & patient), da
     const rep = arReportBody.report;
     assert.equal(rep.locale, 'ar');
     assert.equal(rep.patientName, 'أحمد المنصور');
-    assert.equal(rep.hospitalName, 'مستشفى الملك فيصل التخصصي');
+    assert.equal(rep.hospitalName, 'مستشفى DHT');
     assert.ok(rep.summaryTitle.includes('تقرير التوأم الصحي السريري'));
     assert.ok(!rep.summaryTitle.includes('Clinical Health Twin Report'));
     assert.ok(rep.vitalsSnapshot.bp?.includes('ملم زئبق'));
@@ -3291,6 +3291,13 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
     role: 'physician',
     hospitalId: 'h1',
     email: 'dr.nadia@kingfaisal-health.org',
+    permissions: [
+      'edit_patient_clinical',
+      'edit_patient_basic',
+      'manage_alerts',
+      'generate_reports',
+      'run_ai_commands',
+    ],
   });
   const staffH2Token = signAuthToken({
     sub: 'staff-h2',
