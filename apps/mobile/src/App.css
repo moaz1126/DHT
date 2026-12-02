@@ -1,0 +1,1326 @@
+/* ─── Bundled Bilingual Typography (IBM Plex Sans Arabic + Android Sans) ─── */
+
+@font-face {
+  font-family: 'IBMPlexArabic';
+  src: url('./assets/fonts/IBMPlexSansArabic-Regular.ttf?inline');
+}
+
+@font-face {
+  font-family: 'IBMPlexArabicMedium';
+  src: url('./assets/fonts/IBMPlexSansArabic-Medium.ttf?inline');
+}
+
+@font-face {
+  font-family: 'IBMPlexArabicBold';
+  src: url('./assets/fonts/IBMPlexSansArabic-Bold.ttf?inline');
+}
+
+text {
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+}
+
+.dht-shell {
+  width: 100%;
+  height: 100%;
+  background-color: #F5F7F6;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── Android Material 3 Top App Bar ───────────────────────────────────────── */
+
+.dht-topbar {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  padding: 40px 14px 12px 14px;
+  border-bottom: 1px solid #E2E8F0;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.dht-brand-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex: 1 1 auto;
+}
+
+.dht-brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background-color: #DCFCE7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-brand-icon-text {
+  font-size: 18px;
+}
+
+.dht-brand-text-col {
+  display: linear;
+  linear-orientation: vertical;
+  flex: 1 1 auto;
+  margin-left: 8px;
+  margin-right: 8px;
+}
+
+.dht-header-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dht-header-sub {
+  color: #15803D;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.dht-topbar-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.dht-status-chip {
+  background-color: #DCFCE7;
+  border-radius: 9999px;
+  padding: 5px 9px;
+  flex-shrink: 0;
+}
+
+.dht-status-chip-text {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dht-topbar-sos-btn {
+  background-color: #DC2626;
+  border: 1px solid #B91C1C;
+  border-radius: 9999px;
+  padding: 6px 11px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.28);
+}
+
+.dht-topbar-sos-text {
+  color: #FFFFFF;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dht-fast-sos-strip {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.10);
+}
+
+.dht-fast-sos-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background-color: #FEE2E2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-fast-sos-title {
+  color: #991B1B;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dht-fast-sos-sub {
+  color: #B91C1C;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 11px;
+  line-height: 15px;
+  margin-top: 2px;
+}
+
+.dht-fast-sos-btn {
+  background-color: #DC2626;
+  border: 1px solid #B91C1C;
+  border-radius: 12px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.25);
+}
+
+.dht-fast-sos-btn-text {
+  color: #FFFFFF;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dht-lang-chip {
+  background-color: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 9999px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+}
+
+.dht-lang-chip-text {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ─── Scroll Container ─────────────────────────────────────────────────────── */
+
+.dht-scroll {
+  flex: 1;
+  width: 100%;
+}
+
+.dht-scroll-inner {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 16px 28px 16px;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+/* ─── Hero & Surface Cards (Native LinearLayout Vertical) ──────────────────── */
+
+.dht-hero-card {
+  width: 100%;
+  box-sizing: border-box;
+  background-image: linear-gradient(135deg, #15803D 0%, #22C55E 100%);
+  border-radius: 24px;
+  padding: 22px;
+  margin-bottom: 16px;
+  display: linear;
+  linear-orientation: vertical;
+  box-shadow: 0 6px 18px rgba(21, 128, 61, 0.16);
+}
+
+.dht-hero-label {
+  color: #DCFCE7;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dht-hero-title {
+  color: #FFFFFF;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.dht-pill-row {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  margin-top: 8px;
+}
+
+.dht-hero-pill {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  padding: 4px 10px;
+}
+
+.dht-hero-pill-text {
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dht-hero-score-badge {
+  background-color: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 18px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-hero-score-num {
+  color: #FFFFFF;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.dht-hero-score-sub {
+  color: #DCFCE7;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dht-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.25);
+  margin-top: 10px;
+  overflow: hidden;
+}
+
+.dht-progress-fill {
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+}
+
+.dht-progress-track-light {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #E2E8F0;
+  margin-top: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+}
+
+.dht-card {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid #E6ECE8;
+  display: linear;
+  linear-orientation: vertical;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.dht-card-soft-green {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #F0FDF4;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 14px;
+  border: 1px solid #BBF7D0;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-card-warn {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFBEB;
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #FDE68A;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-card-error {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FEF2F2;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border: 1px solid #FECACA;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-section-label {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 8px;
+  margin-bottom: 8px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.dht-card-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.dht-body {
+  color: #475569;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.dht-muted {
+  color: #64748B;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.dht-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dht-flex-text-col {
+  display: linear;
+  linear-orientation: vertical;
+  flex: 1 1 auto;
+  margin-left: 10px;
+  margin-right: 10px;
+}
+
+.dht-field-col-third {
+  width: 31.5%;
+  box-sizing: border-box;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-field-col-half {
+  width: 48.5%;
+  box-sizing: border-box;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-mini-stat {
+  width: 48.5%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border: 1px solid #BBF7D0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-mini-stat-label {
+  color: #64748B;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dht-mini-stat-val {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.dht-grid {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.dht-grid-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+/* ─── Home Quick Actions Bar (Explicit % widths, zero flex:1 collapse) ────── */
+
+.dht-qa-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.dht-qa-btn {
+  width: 23.5%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-radius: 16px;
+  padding: 10px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.dht-qa-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background-color: #DCFCE7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 5px;
+}
+
+.dht-qa-label {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ─── Vitals Bento Tiles (Explicit 48.5% widths in non-wrapping row) ───────── */
+
+.dht-vital-tile {
+  width: 48.5%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-radius: 18px;
+  padding: 14px;
+  border: 1px solid #E8EFEA;
+  display: linear;
+  linear-orientation: vertical;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.dht-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-vital-status {
+  border-radius: 9999px;
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
+.dht-vital-label {
+  color: #64748B;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.dht-vital-val {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.dht-vital-unit {
+  color: #64748B;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.dht-spark-row {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 20px;
+  margin-top: 8px;
+}
+
+.dht-spark-bar {
+  width: 11%;
+  border-radius: 3px;
+}
+
+/* ─── Stepper Buttons (Log Vitals) ─────────────────────────────────────────── */
+
+.dht-stepper-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  margin-bottom: 10px;
+}
+
+.dht-step-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-step-btn-text {
+  color: #0F172A;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ─── Android Material 3 Settings Rows & Switch ────────────────────────────── */
+
+.dht-settings-group {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-radius: 20px;
+  padding: 4px 16px;
+  margin-bottom: 14px;
+  border: 1px solid #E8EFEA;
+  display: linear;
+  linear-orientation: vertical;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.dht-settings-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+
+.dht-settings-divider {
+  width: 100%;
+  height: 1px;
+  background-color: #F1F5F9;
+}
+
+.dht-settings-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dht-settings-sub {
+  color: #64748B;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  margin-top: 2px;
+}
+
+.m3-switch-track {
+  width: 50px;
+  height: 30px;
+  border-radius: 15px;
+  padding: 3px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background-color: #E2E8F0;
+  border: 1px solid #94A3B8;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+.m3-switch-track-on {
+  background-color: #22C55E;
+  border: 1px solid #22C55E;
+  justify-content: flex-end;
+}
+
+.m3-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+}
+
+/* ─── Segmented Selector & Chips ───────────────────────────────────────────── */
+
+.m3-segmented {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #F1F5F9;
+  border-radius: 14px;
+  padding: 4px;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.m3-segment-btn {
+  width: 49%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.m3-segment-btn-active {
+  width: 49%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFFFF;
+  border: 1px solid #BBF7D0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+.dht-pill {
+  background-color: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 9999px;
+  padding: 8px 14px;
+  margin-right: 6px;
+  margin-bottom: 8px;
+}
+
+.dht-pill-active {
+  background-color: #DCFCE7;
+  border: 1px solid #22C55E;
+  border-radius: 9999px;
+  padding: 8px 14px;
+  margin-right: 6px;
+  margin-bottom: 8px;
+}
+
+.dht-pill-compact {
+  background-color: #DCFCE7;
+  border: 1px solid #22C55E;
+  border-radius: 9999px;
+  padding: 5px 11px;
+  flex-shrink: 0;
+}
+
+.dht-pill-text {
+  color: #475569;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dht-pill-text-active {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ─── Buttons & Inputs ─────────────────────────────────────────────────────── */
+
+.dht-btn-primary {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #22C55E;
+  border-radius: 14px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.dht-btn-dark {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #15803D;
+  border-radius: 14px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.dht-btn-danger {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #EF4444;
+  border-radius: 14px;
+  padding: 13px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.dht-btn-outline {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #F0FDF4;
+  border: 1.5px solid #22C55E;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.dht-btn-danger-outline {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.dht-btn-text {
+  color: #FFFFFF;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dht-btn-outline-text {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dht-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 12px;
+  padding: 11px 14px;
+  margin-top: 6px;
+  margin-bottom: 12px;
+  background-color: #F8FAFC;
+  color: #0F172A;
+  font-family: 'IBMPlexArabic', 'Noto Sans Arabic', sans-serif;
+  font-size: 14px;
+  height: 44px;
+}
+
+/* ─── Android Material 3 Bottom Navigation Bar ─────────────────────────────── */
+
+.m3-navbar {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-top: 1px solid #E2E8F0;
+  padding: 8px 6px 20px 6px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.m3-nav-item {
+  width: 20%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.m3-nav-pill {
+  width: 54px;
+  height: 30px;
+  border-radius: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.m3-nav-pill-active {
+  background-color: #DCFCE7;
+}
+
+.m3-nav-icon {
+  font-size: 16px;
+}
+
+.m3-nav-label {
+  color: #64748B;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.m3-nav-label-active {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dht-nav-badge {
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background-color: #DC2626;
+  padding-left: 3px;
+  padding-right: 3px;
+  margin-left: 4px;
+  margin-right: 4px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.dht-nav-badge-text {
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ─── Calm Clinical Chat System ─────────────────────────────────────────── */
+
+.dht-chip {
+  background-color: #FFFFFF;
+  border: 1px solid #D7E4DC;
+  border-radius: 9999px;
+  padding: 6px 11px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.dht-chip-text {
+  color: #15803D;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dht-chip-active {
+  background-color: #15803D;
+  border: 1px solid #15803D;
+  border-radius: 9999px;
+  padding: 6px 11px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.dht-chip-text-active {
+  color: #FFFFFF;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dht-chat-avatar-user {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background-color: #15803D;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.dht-chat-avatar-ai {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background-color: #ECFDF3;
+  border: 1px solid #BBF7D0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.dht-chat-avatar-text {
+  font-size: 13px;
+  color: #FFFFFF;
+}
+
+.dht-chat-bubble-user {
+  width: 82%;
+  box-sizing: border-box;
+  background-color: #ECFDF3;
+  border: 1px solid #BBF7D0;
+  border-radius: 18px;
+  padding: 10px 13px;
+}
+
+.dht-chat-bubble-ai {
+  width: 82%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border: 1px solid #E6ECE8;
+  border-radius: 18px;
+  padding: 10px 13px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.dht-chat-meta {
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dht-chat-badge {
+  border-radius: 9999px;
+  padding: 1px 7px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.dht-image-chip {
+  background-color: #F1F5F9;
+  border-radius: 10px;
+  padding: 5px 9px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: row;
+}
+
+.dht-image-chip-row {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px 4px 12px;
+  background-color: #FFFFFF;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dht-image-chip-text {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dht-note-badge {
+  background-color: #F5F3FF;
+  border: 1px solid #DDD6FE;
+  border-radius: 9999px;
+  padding: 3px 9px;
+  margin-top: 8px;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: row;
+}
+
+.dht-note-badge-text {
+  color: #5B21B6;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dht-confirm-card {
+  background-color: #F8FAF9;
+  border: 1px solid #D7E4DC;
+  border-radius: 14px;
+  padding: 9px 11px;
+  margin-top: 6px;
+}
+
+.dht-confirm-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+.dht-confirm-btn {
+  background-color: #15803D;
+  border-radius: 10px;
+  padding: 8px 10px;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: row;
+}
+
+.dht-confirm-btn-done {
+  background-color: #ECFDF3;
+  border: 1px solid #86EFAC;
+  border-radius: 10px;
+  padding: 8px 10px;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: row;
+}
+
+.dht-confirm-btn-text {
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dht-attach-sheet {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border-top: 1px solid #E6ECE8;
+  padding: 14px 14px 12px 14px;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-attach-option {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #F8FAF9;
+  border: 1px solid #E6ECE8;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.dht-attach-option-icon {
+  font-size: 18px;
+}
+
+.dht-attach-option-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dht-attach-option-sub {
+  color: #64748B;
+  font-size: 11px;
+  margin-top: 1px;
+}
+
+.dht-phone-upload-card {
+  background-color: #ECFDF3;
+  border: 1px solid #BBF7D0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-phone-code {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin-top: 2px;
+  margin-bottom: 8px;
+}
+
+.dht-attach-btn {
+  width: 11%;
+  box-sizing: border-box;
+  background-color: #F1F5F9;
+  border-radius: 12px;
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dht-attach-btn-text {
+  font-size: 16px;
+}
+
+/* ─── Menu List / Accordion ──────────────────────────────────────────────── */
+
+.dht-menu-item {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #F8FAF9;
+  border: 1px solid #E6ECE8;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.dht-menu-item-active {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #ECFDF3;
+  border: 1px solid #86EFAC;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.dht-menu-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-menu-label {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicMedium', 'IBMPlexArabic', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dht-menu-label-active {
+  color: #15803D;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dht-menu-chevron {
+  color: #94A3B8;
+  font-size: 16px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ─── Collapsible Settings Section ───────────────────────────────────────── */
+
+.dht-accordion {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #FFFFFF;
+  border: 1px solid #E6ECE8;
+  border-radius: 20px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  display: linear;
+  linear-orientation: vertical;
+}
+
+.dht-accordion-head {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dht-accordion-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background-color: #ECFDF3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dht-accordion-title {
+  color: #0F172A;
+  font-family: 'IBMPlexArabicBold', 'IBMPlexArabic', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.dht-accordion-sub {
+  color: #64748B;
+  font-size: 11px;
+  margin-top: 1px;
+}
+
+.dht-accordion-chevron {
+  color: #15803D;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.dht-accordion-body {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0px 16px 16px 16px;
+  display: linear;
+  linear-orientation: vertical;
+}

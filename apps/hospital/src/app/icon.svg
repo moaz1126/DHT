@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="DHT Digital Health Twin">
+  <rect width="64" height="64" rx="16" fill="#15803D"/>
+  <path d="M32 50s-16-9.7-16-21.2C16 21.6 21.6 16 28.5 16c3.4 0 6.6 1.5 8.8 4 2.2-2.5 5.4-4 8.8-4C53 16 58.6 21.6 58.6 28.8 58.6 40.3 42.6 50 32 50z" fill="#DCFCE7" transform="translate(-6 0) scale(.92)"/>
+  <path d="M12 34h9l3-7 5 14 4-9h7" fill="none" stroke="#15803D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 0)"/>
+</svg>
