@@ -1,0 +1,37 @@
+/* Print stylesheet for APP_PRESENTATION.md via pandoc -> xelatex */
+
+/* Keep Mermaid diagrams as monospace code, allow wrapping, avoid page overflow */
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 7.5pt;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  line-height: 1.25;
+}
+
+pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-size: 7.5pt;
+  line-height: 1.25;
+}
+
+/* Tables: allow content to wrap and use full width */
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+}
+
+th, td {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  padding: 3pt 5pt;
+  vertical-align: top;
+}
+
+/* Long unbreakable tokens (paths, identifiers) */
+a, code {
+  overflow-wrap: anywhere;
+}

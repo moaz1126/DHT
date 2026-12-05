@@ -30,6 +30,14 @@ import { getStore, toStaffSession, type StaffAccountRecord } from '../store/sqli
 
 export function createAuthRouter(emitPatientUpdated?: EmitPatientUpdatedFn): Router {
   const router = Router();
+  const demoPatientIdSchema = z.enum([
+    'p-101',
+    'p-102',
+    'p-103',
+    'p-104',
+    'p-105',
+    'p-106',
+  ]);
 
 router.post('/refresh', requireAuth, (req, res) => {
   if (req.auth?.role !== 'patient') {
@@ -473,13 +481,19 @@ router.post('/patient/login', (req, res) => {
   res.json({ profile: record.profile, token });
 });
 
-router.post('/patient/demo-login', (_req, res) => {
+router.post('/patient/demo-login', (req, res) => {
   if (!env.enableDemoAuth) {
     res.status(403).json({ error: 'Demo authentication is disabled in this environment' });
     return;
   }
 
-  const record = getStore().getProfileWithAuth('p-101');
+  const parsedPatientId = demoPatientIdSchema.safeParse(req.body?.patientId ?? 'p-101');
+  if (!parsedPatientId.success) {
+    res.status(400).json({ error: 'Unknown demo patient' });
+    return;
+  }
+
+  const record = getStore().getProfileWithAuth(parsedPatientId.data);
   if (!record || record.profile.role !== 'patient' || !record.passwordHash) {
     res.status(404).json({ error: 'Demo patient account not found' });
     return;

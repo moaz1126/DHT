@@ -3,12 +3,14 @@ import type {
   AlertLevel,
   AlertTriggerSource,
   Condition,
-  DataSource,
+  DailyPrediction,
   ExerciseSession,
   ExerciseType,
   FastingStatus,
+  HealthReading,
   MealType,
   NationalIdType,
+  SleepSession,
 } from '@dht/types';
 import { hashPassword } from '../services/authService';
 import { inferNationalIdType } from '../services/profileHelpers';
@@ -931,6 +933,144 @@ function computeDayMovementStats(
   };
 }
 
+function buildDemoHistoryDay(
+  customer: DemoCustomerSpec,
+  dayOffset: number,
+  dayTimestamp: Date
+): { reading: HealthReading; sleep: SleepSession; prediction: DailyPrediction } {
+  const timestamp = dayTimestamp.toISOString();
+  const systolic = Math.max(
+    95,
+    Math.round(customer.reading.bpSystolic - dayOffset * customer.bpDriftPerDay)
+  );
+  const diastolic = Math.max(
+    60,
+    Math.round(
+      customer.reading.bpDiastolic -
+        dayOffset * Math.round(customer.bpDriftPerDay * 0.5)
+    )
+  );
+  const glucose =
+    customer.reading.glucoseMgDl !== undefined
+      ? Math.max(
+          62,
+          Math.round(customer.reading.glucoseMgDl - dayOffset * customer.glucoseDriftPerDay)
+        )
+      : undefined;
+  const restingBpm = Math.max(
+    54,
+    customer.reading.restingBpm - Math.round(dayOffset * 1.2)
+  );
+  const movement = computeDayMovementStats(customer, dayOffset, dayTimestamp);
+  const sleepDuration = Math.max(
+    200,
+    customer.sleepMin + (dayOffset > 2 ? 35 : 0)
+  );
+  const sleepEnd = new Date(dayTimestamp);
+  sleepEnd.setUTCHours(4, 0, 0, 0);
+  const sleepStart = new Date(sleepEnd.getTime() - sleepDuration * 60_000);
+  const dayRisk =
+    dayOffset === 0
+      ? customer.risk
+      : Math.max(
+          0.12,
+          Math.min(0.95, Number((customer.risk - dayOffset * 0.03).toFixed(2)))
+        );
+
+  return {
+    reading: {
+      id: `r-${customer.id}-d${dayOffset}`,
+      userId: customer.id,
+      timestamp,
+      source: 'health_connect',
+      bpSystolic: systolic,
+      bpDiastolic: diastolic,
+      bpm: restingBpm + 4,
+      restingBpm,
+      glucoseMgDl: glucose,
+      spo2: Math.min(100, customer.reading.spo2 + (dayOffset > 2 ? 1 : 0)),
+      steps: movement.steps,
+      activeMinutes: movement.activeMinutes,
+      activeCaloriesKcal: movement.activeCaloriesKcal,
+      totalCaloriesKcal: movement.totalCaloriesKcal,
+      distanceKm: movement.distanceKm,
+      exerciseSessions:
+        movement.exerciseSessions.length > 0 ? movement.exerciseSessions : undefined,
+      medicationTaken: true,
+      fastingStatus: customer.reading.fastingStatus,
+    },
+    sleep: {
+      id: `s-${customer.id}-d${dayOffset}`,
+      userId: customer.id,
+      startTime: sleepStart.toISOString(),
+      endTime: sleepEnd.toISOString(),
+      durationMinutes: sleepDuration,
+      efficiencyPercent: Math.min(
+        96,
+        customer.sleepEff + (dayOffset > 2 ? 4 : 0)
+      ),
+      score: Math.min(96, customer.sleepScore + (dayOffset > 2 ? 5 : 0)),
+      stages: [],
+      source: 'health_connect',
+    },
+    prediction: {
+      id: `pr-${customer.id}-d${dayOffset}`,
+      userId: customer.id,
+      predictedFor: timestamp.slice(0, 10),
+      phase: customer.phase,
+      trainingDaysCount: Math.max(1, customer.days - dayOffset),
+      overallRiskScore: dayRisk,
+      healthScore: Math.max(5, Math.min(98, Math.round((1 - dayRisk) * 100))),
+      metricScores: {},
+      geminiNarrative: customer.narrative,
+      geminiNarrativeAr: customer.narrativeAr,
+      recommendedActions: customer.actions,
+      recommendedActionsAr: customer.actionsAr,
+      createdAt: timestamp,
+    },
+  };
+}
+
+function seedMissingDemoHistory(
+  store: SqliteStore,
+  customer: DemoCustomerSpec,
+  fallbackNowMs: number
+): void {
+  const readings = store.listReadings(customer.id);
+  const offsetPattern = new RegExp(`^r-${customer.id}-d(\\d+)$`);
+  const seededReading = readings.find((reading) => offsetPattern.test(reading.id));
+  const seededOffset = seededReading?.id.match(offsetPattern)?.[1];
+  const seededTimestamp = seededReading ? Date.parse(seededReading.timestamp) : Number.NaN;
+  const historyBaseMs =
+    seededOffset !== undefined && Number.isFinite(seededTimestamp)
+      ? seededTimestamp + Number(seededOffset) * 86_400_000
+      : fallbackNowMs;
+  const existingReadingIds = new Set(readings.map((reading) => reading.id));
+  const existingSleepIds = new Set(
+    store.listSleepSessions(customer.id).map((session) => session.id)
+  );
+  const existingPredictionIds = new Set(
+    store.listPredictions(customer.id).map((prediction) => prediction.id)
+  );
+
+  for (let dayOffset = customer.days - 1; dayOffset >= 0; dayOffset--) {
+    const historyDay = buildDemoHistoryDay(
+      customer,
+      dayOffset,
+      new Date(historyBaseMs - dayOffset * 86_400_000)
+    );
+    if (!existingReadingIds.has(historyDay.reading.id)) {
+      store.addReading(historyDay.reading);
+    }
+    if (!existingSleepIds.has(historyDay.sleep.id)) {
+      store.addSleepSession(historyDay.sleep);
+    }
+    if (!existingPredictionIds.has(historyDay.prediction.id)) {
+      store.addPrediction(historyDay.prediction);
+    }
+  }
+}
+
 /**
  * Non-destructively fills missing bilingual (AR) and movement telemetry fields on existing
  * seeded demo patient records (`p-101`..`p-106`) when upgrading an existing SQLite database.
@@ -1066,13 +1206,15 @@ export function backfillDemoSeedFieldsIfMissing(store: SqliteStore = getStore())
           targetSleepHours: checkInConfig.targetSleepHours ?? 8,
         });
       }
+
+      seedMissingDemoHistory(store, c, Date.now());
     }
   });
 }
 
 /**
  * Seeds DHT Hospital, staff accounts (scrypt hashed),
- * 6 demo patients (p-101..p-106) with 7-day histories, alerts, and notes if empty,
+ * 6 demo patients (p-101..p-106) with presentation-ready histories, alerts, and notes if empty,
  * or non-destructively backfills missing bilingual/movement fields on existing demo data.
  */
 export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): void {
@@ -1220,88 +1362,7 @@ export function seedDemoHospitalDataIfEmpty(store: SqliteStore = getStore()): vo
         store.setExternalNutritionApp(c.id, c.extApp);
       }
 
-      // 7-day chronological reading, sleep, movement, and prediction history
-      for (let dayOffset = 6; dayOffset >= 0; dayOffset--) {
-        const dayTs = new Date(nowMs - dayOffset * 86_400_000);
-        const dayIso = dayTs.toISOString();
-        const dayDate = dayIso.slice(0, 10);
-        const source: DataSource = 'health_connect';
-
-        const systolic = Math.max(
-          95,
-          Math.round(c.reading.bpSystolic - dayOffset * c.bpDriftPerDay)
-        );
-        const diastolic = Math.max(
-          60,
-          Math.round(c.reading.bpDiastolic - dayOffset * Math.round(c.bpDriftPerDay * 0.5))
-        );
-        const glucose =
-          c.reading.glucoseMgDl !== undefined
-            ? Math.max(62, Math.round(c.reading.glucoseMgDl - dayOffset * c.glucoseDriftPerDay))
-            : undefined;
-        const restingBpm = Math.max(54, c.reading.restingBpm - Math.round(dayOffset * 1.2));
-        const movement = computeDayMovementStats(c, dayOffset, dayTs);
-
-        store.addReading({
-          id: `r-${c.id}-d${dayOffset}`,
-          userId: c.id,
-          timestamp: dayIso,
-          source,
-          bpSystolic: systolic,
-          bpDiastolic: diastolic,
-          bpm: restingBpm + 4,
-          restingBpm,
-          glucoseMgDl: glucose,
-          spo2: Math.min(100, c.reading.spo2 + (dayOffset > 2 ? 1 : 0)),
-          steps: movement.steps,
-          activeMinutes: movement.activeMinutes,
-          activeCaloriesKcal: movement.activeCaloriesKcal,
-          totalCaloriesKcal: movement.totalCaloriesKcal,
-          distanceKm: movement.distanceKm,
-          exerciseSessions:
-            movement.exerciseSessions.length > 0 ? movement.exerciseSessions : undefined,
-          medicationTaken: true,
-          fastingStatus: c.reading.fastingStatus,
-        });
-
-        const sleepDuration = Math.max(200, c.sleepMin + (dayOffset > 2 ? 35 : 0));
-        const sleepEnd = new Date(dayTs);
-        sleepEnd.setUTCHours(4, 0, 0, 0);
-        const sleepStart = new Date(sleepEnd.getTime() - sleepDuration * 60_000);
-
-        store.addSleepSession({
-          id: `s-${c.id}-d${dayOffset}`,
-          userId: c.id,
-          startTime: sleepStart.toISOString(),
-          endTime: sleepEnd.toISOString(),
-          durationMinutes: sleepDuration,
-          efficiencyPercent: Math.min(96, c.sleepEff + (dayOffset > 2 ? 4 : 0)),
-          score: Math.min(96, c.sleepScore + (dayOffset > 2 ? 5 : 0)),
-          stages: [],
-          source: 'health_connect',
-        });
-
-        const dayRisk =
-          dayOffset === 0
-            ? c.risk
-            : Math.max(0.12, Math.min(0.95, Number((c.risk - dayOffset * 0.03).toFixed(2))));
-
-        store.addPrediction({
-          id: `pr-${c.id}-d${dayOffset}`,
-          userId: c.id,
-          predictedFor: dayDate,
-          phase: c.phase,
-          trainingDaysCount: Math.max(1, c.days - dayOffset),
-          overallRiskScore: dayRisk,
-          healthScore: Math.max(5, Math.min(98, Math.round((1 - dayRisk) * 100))),
-          metricScores: {},
-          geminiNarrative: c.narrative,
-          geminiNarrativeAr: c.narrativeAr,
-          recommendedActions: c.actions,
-          recommendedActionsAr: c.actionsAr,
-          createdAt: dayIso,
-        });
-      }
+      seedMissingDemoHistory(store, c, nowMs);
 
       store.addFoodLog({
         id: `f-${c.id}-1`,

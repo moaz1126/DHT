@@ -4,6 +4,8 @@
   "packageManager": "pnpm@10.26.0",
   "scripts": {
     "dev": "turbo dev",
+    "dev:push": "pnpm --filter @dht/api worker:push:dev",
+    "build:mobile": "pnpm --filter @dht/mobile build",
     "build": "turbo build",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",

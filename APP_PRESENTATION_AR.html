@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>APP_PRESENTATION_AR.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="dht--التوأم-الرقمي-للصحة-digital-health-twin">DHT — التوأم الرقمي للصحة (Digital Health Twin)</h1>
+<h2 id="دليل-العرض-التقديمي">دليل العرض التقديمي</h2>
+<p>DHT هو نموذج أولي لمراقبة الصحة مُوجَّه للمرضى الذين يديرون حالات مزمنة، ولأفرقة الرعاية
+الذين يدعمونهم. يجمع DHT بين القراءات التي يُدخلها المريض، وبيانات محددة من
+Google Health Connect، والفحوصات الأمنية (check-ins)، والتنبيهات، والتواصل مع فريق الرعاية،
+في سير عمل واحد.</p>
+<p>استخدم هذا الدليل كمرجع للميزات وكسِناريو (script) مبدئي للعرض. المنتج أداة دعم، وليس
+تشخيصًا ولا بديلاً عن الطبيب المختص أو خدمات الطوارئ.</p>
+<h2 id="مقدمة-في-30-ثانية">مقدمة في 30 ثانية</h2>
+<blockquote>
+<p>DHT، أو Digital Health Twin، يربط معلومات المريض الصحية اليومية بأفراد الفريق السريري
+الذين يساعدون في رعايته. يمكن للمريض تسجيل القراءات، وربط بيانات Health Connect المدعومة،
+وطرح الأسئلة على الرفيق الذكي (AI companion)، والتواصل مع فريق رعايته. وتساعد لوحة
+تحكم المستشفى (hospital dashboard) الطاقم على مراجعة مؤشرات الخطر، والمتابعة مع المرضى
+الذين فاتتهم الفحوصات، والاحتفاظ بالملاحظات والمحادثات في مكان واحد. الهدف هو تسهيل
+ملاحظة التغييرات والمتابعة — وليس استبدال الحكم الطبي.</p>
+</blockquote>
+<h2 id="المشكلات-التي-صُمم-التطبيق-لمعالجتها">المشكلات التي صُمم التطبيق لمعالجتها</h2>
+<p>يمكن أن تكون القراءات الصحية والرسائل مبعثرة بين الأجهزة والمحادثات. يوفر DHT سير عمل
+مشتركًا يتضمن:</p>
+<ol>
+<li>تسجيل المريض أو استيراد المعلومات الصحية.</li>
+<li>تلخيص التطبيق للمعلومات الحديثة وإبراز المؤشرات التي تستحق الانتباه.</li>
+<li>قيام الفحوصات وتنبيهات الطوارئ بلفت انتباه فريق الرعاية إلى مشكلة ما.</li>
+<li>قيام الطاقم بمراجعة سجل المريض، والتواصل معه، وتوثيق المتابعة.</li>
+</ol>
+<h2 id="خريطة-الميزات">خريطة الميزات</h2>
+<table>
+<thead>
+<tr>
+<th>المجال</th>
+<th>القدرات الحالية</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>تطبيق المريض (Android)</td>
+<td>تسجيل دخول المريض والملف الشخصي؛ النظرة الصحية العامة؛ التسجيل اليدوي للعلامات الحيوية؛ مزامنة Health Connect؛ محادثة الرفيق الذكي؛ شاشات الصحة والنوم والحركة والتغذية ورمضان؛ الفحوصات الأمنية؛ SOS؛ جهات اتصال العائلة؛ مراسلة فريق الرعاية؛ واجهتان بالإنجليزية والعربية.</td>
+</tr>
+<tr>
+<td>بوابة المستشفى (Web)</td>
+<td>تسجيل دخول الطاقم؛ دليل المرضى والملفات الشخصية؛ عرض المخاطر والتنبيهات؛ الإقرار بالتنبيهات والتواصل مع العائلة؛ الملاحظات السريرية؛ مراسلة المرضى؛ الدردشة الذكية واقتراحات الأوامر؛ إنشاء التقارير وتصدير PDF؛ إدارة الطاقم وفقًا للصلاحيات.</td>
+</tr>
+<tr>
+<td>الـ API والخدمات</td>
+<td>المصادقة وفحوص الوصول؛ تخزين بيانات المرضى والتنبيهات؛ تقييم الفحوصات المجدول؛ تحديثات المستشفى؛ تكاملات اختيارية مع AI وGmail وWhatsApp والإشعارات الفورية (push).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="تطبيق-المريض">تطبيق المريض</h3>
+<ul>
+<li><strong>النظرة الصحية العامة (Health overview):</strong> تعرض درجة الصحة الحالية وحالة الخطر عندما
+يتوفر تنبؤ، والتنبيهات الحديثة، وملخص النوم والنشاط، واقتراح للخطوة التالية، وحالة
+الفحص الأمني للمريض.</li>
+<li><strong>القراءات اليدوية (Manual readings):</strong> تدعم ضغط الدم، وسكر الدم، ومعدل ضربات القلب،
+وتشبّع الأكسجين، والخطوات، ومستوى النشاط، وما إذا كان الدواء قد أُخذ. تعتمد الحقول
+المتاحة على نوع السجل المختار.</li>
+<li><strong>Health Connect:</strong> مع منح أذونات Android المطابقة، يستورد السجلات المدعومة من آخر
+سبعة أيام:
+<ul>
+<li>ضغط الدم وسكر الدم</li>
+<li>معدل ضربات القلب ومعدل ضربات القلب أثناء الراحة</li>
+<li>تشبّع الأكسجين (SpO2)</li>
+<li>الخطوات اليومية والمسافة والسعرات الحرارية النشطة والكليّة</li>
+<li>جلسات التمرين ومدتها</li>
+<li>جلسات النوم ومراحل النوم المتاحة</li>
+<li>سجلات التغذية عندما يوفر المصدر قيم العناصر الغذائية المطلوبة</li>
+</ul>
+</li>
+<li><strong>الرفيق الذكي (AI companion):</strong> يمكن للمريض طرح أسئلة متعلقة بالصحة ومراجعة سجل
+المحادثات الحديث. ويمكنه إرفاق صورة من الجهاز أو رفعها من متصفح الهاتف. يستطيع الذكاء
+الاصطناعي اقتراح قراءات لتسجيلها؛ ويؤكد المريض السجل المقترح قبل حفظه.</li>
+<li><strong>تتبع الصحة العامة (Wellness tracking):</strong> يتضمن تسجيل الحركة والتمارين، وإعدادات روتين
+النوم، وتسجيل التغذية وتحليل الوجبات، وإعدادات رمضان وتقييم الصيام.</li>
+<li><strong>الفحوصات الأمنية (Safety check-ins):</strong> يمكن للمريض ضبط الفاصل الزمني للفحص ونافذة
+النوم. المجدول المدرك للنوم يوقف التصعيد خلال نافذة النوم المحددة، ويمكنه جدولة فحص
+جديد عندما يكون المريض مستيقظًا. يمكن تصعيد الفحص الفائت خارج نافذة النوم.</li>
+<li><strong>SOS:</strong> يمكن للمريض تفعيل SOS من التطبيق. عند منح إذن الموقع وإرجاع الهاتف لموقع
+حالي، يتضمن التنبيه رابط Google Maps. تحاول Android استخدام مزودي الموقع GPS والشبكة
+المفعّلين بدلًا من الاعتماد على GPS وحده.</li>
+<li><strong>محادثة فريق الرعاية (Care-team chat):</strong> يمكن للمريض تبادل الرسائل مع فرق المستشفى
+المرتبطة. تُحدَّث الرسائل الجديدة أثناء فتح المحادثة.</li>
+<li><strong>الملف الشخصي والإعدادات:</strong> يتضمن اللغة، ومعلومات المريض، وجهات اتصال الطوارئ،
+وإعدادات كل ميزة على حدة.</li>
+</ul>
+<h3 id="بوابة-المستشفى">بوابة المستشفى</h3>
+<ul>
+<li><strong>النظرة العامة والفرز (Overview and triage):</strong> تلخّص قائمة المرضى، والتنبيهات غير
+المُقَرَّة، والمرضى الأكثر خطورة، والمرضى الذين يستخدمون وضع رمضان. ترتب قائمة الفرز
+المرضى حسب درجة الخطر.</li>
+<li><strong>دليل المرضى (Patient directory):</strong> البحث عن المرضى؛ التصفية حسب الخطر الأعلى، أو وضع
+رمضان، أو الفحوصات الفائتة، أو الحالة؛ الترتيب حسب الخطر أو الدرجة أو الاسم.</li>
+<li><strong>الملف الشخصي للمريض:</strong> مراجعة معلومات المريض والقراءات والتنبيهات والملاحظات وجهات
+الاتصال. يمكن للطاقم الإقرار بالتنبيهات واستخدام إجراءات التواصل مع العائلة المتاحة.</li>
+<li><strong>التنبيهات (Alerts):</strong> التصفية والترتيب، وتجميعها حسب النوع أو المريض أو الخطورة أو
+الحالة، وحفظ تفضيلات العرض في المتصفح. تميّز سجلات التنبيهات بين SOS اليدوي والمصدر
+الآلي للفحوصات الفائتة وغيرها من مصادر التفعيل.</li>
+<li><strong>رسائل الرعاية (Care messages):</strong> البحث في محادثات المرضى ومراسلتهم. تُحدِّث البوابة
+بياناتها الحية في الخلفية أثناء ظهورها؛ ولا تتطلب إعادة تحميل الصفحة بشكل متكرر.</li>
+<li><strong>التقارير السريرية (Clinical reports):</strong> إنشاء تقرير للمريض، وطلب محتوى تقرير بمساعدة
+الذكاء الاصطناعي عندما تكون خدمة AI متاحة، والطباعة أو تنزيل PDF. يتوفر بديل غير حي
+(non-live fallback) عند عدم توفر التوليد الحي.</li>
+<li><strong>مساعد المستشفى الذكي (Hospital AI copilot):</strong> يدعم الدردشة العامة والخاصة بمريض
+محدد، والأسئلة المقترحة للمتابعة، والإجراءات المقترحة. تخضع الإجراءات لصلاحيات الطاقم
+من جهة الخادم؛ ويبقى الموظف مسؤولًا عن مراجعتها وتنفيذها.</li>
+<li><strong>الطاقم والصلاحيات:</strong> تشمل أدوار الطاقم super admin وhospital admin وطبيب (physician)
+وcare agent. صلاحية <code>manage_staff</code> مقصورة على super admins؛ وتحكم صلاحيات أخرى التعديلات
+السريرية، والتعديلات الأساسية للمرضى، وإدارة التنبيهات، والتقارير، وأوامر الذكاء
+الاصطناعي.</li>
+<li><strong>اللغة:</strong> تدعم البوابة الإنجليزية والعربية، بما في ذلك العرض من اليمين إلى اليسار (RTL).</li>
+</ul>
+<h2 id="كيف-تتحرك-المعلومات-عبر-dht">كيف تتحرك المعلومات عبر DHT</h2>
+<pre><code class="language-mermaid"><div class="mermaid">flowchart LR
+    P[Patient] --> M[Android app]
+    HC[Google Health Connect] --> M
+    M -->|readings, profile, chat, check-ins, SOS| API[DHT API]
+    API --> DB[(Application storage)]
+    API <--> AI[AI service and clinical rules]
+    API -->|alerts and patient updates| H[Hospital portal]
+    H -->|notes, care messages, alert actions| API
+    API -->|optional family alert| WA[WhatsApp provider]
+    API -->|optional fallback| GM[Gmail]
+    API -->|optional queued push| FCM[FCM worker]
+</div></code></pre>
+<p>يتم الوصول إلى Health Connect عبر تطبيق Android المضيف، وليس عبر موقع المستشفى. تتطلب
+الخدمات الخارجية مثل Gemini وWhatsApp وGmail وFirebase Cloud Messaging وRedis إعدادات
+خاصة بها.</p>
+<h2 id="سير-العمل-الآمن-safety-workflow">سير العمل الآمن (Safety workflow)</h2>
+<pre><code class="language-mermaid"><div class="mermaid">flowchart TD
+    A[Patient enables check-ins and chooses an interval] --> B[Scheduler creates check-in]
+    B --> C{Patient responds in time?}
+    C -->|Yes| D[Record response]
+    C -->|No| E{Inside configured sleep window?}
+    E -->|Yes| F[Pause escalation during sleep]
+    F --> W[When awake, scheduler may issue a new check-in]
+    W --> C
+    E -->|No| M[Create missed-check-in alert]
+    M --> H[Notify linked hospital workflow]
+    M --> I[Attempt configured family outreach]
+    J[Patient presses SOS] --> K[Request current location if available]
+    K --> L[Create emergency alert with map link when coordinates arrive]
+    L --> H
+    L --> I
+</div></code></pre>
+<p>إن SOS أو تنبيه الفحص الفائت هو سير عمل داخل التطبيق ومع جهات الاتصال المُعدَّة. وهو لا
+يتصل بخدمات الطوارئ تلقائيًا.</p>
+<h2 id="سير-عمل-التنبؤ-prediction-workflow">سير عمل التنبؤ (Prediction workflow)</h2>
+<pre><code class="language-mermaid"><div class="mermaid">flowchart LR
+    A[Readings, sleep, movement, nutrition] --> B[Clinical rules assess current signals]
+    A --> C{At least 14 days of history?}
+    C -->|No| D[Baseline risk phase]
+    C -->|Yes| E[Train or use the patient's personal LSTM]
+    B --> F[Combine risk information]
+    D --> F
+    E --> F
+    F --> G[Risk level, score, narrative, suggested actions]
+    B --> H[Critical-rule escalation can raise risk]
+</div></code></pre>
+<p>يحتاج النموذج الشخصي إلى 14 يومًا على الأقل من سجل الإدخال المؤرخ. النموذج الحالي مدرَّب
+على تقديرات الخطر وفقًا للقواعد السريرية (clinical-rule risk estimates) للتطبيق؛ ولم يُثبت
+هنا كنموذج تنبؤ مُصادَق عليه سريريًا. تعامل مع مخرجاته كأداة مساعدة للمراجعة، وليس
+كاستنتاج طبي.</p>
+<h2 id="عرض-حي-مقترح">عرض حي مقترح</h2>
+<p>للعرض القصير، استخدم حسابًا تجريبيًا (demo account) وبيانات نموذجية غير طارئة. لا ترسل SOS
+حقيقيًا ولا تتواصل مع أفراد العائلة الحقيقيين أثناء العرض.</p>
+<h3 id="أمثلة-المستشفى-المزروعة-seeded">أمثلة المستشفى المزروعة (Seeded)</h3>
+<p>سجّل الدخول إلى حساب مستشفى تجريبي وافتح دليل المرضى الخاص به. يمثل تسجيل دخول مريض
+Ahmed بنقرة واحدة هذا المريض فقط؛ استخدم بوابة المستشفى لمقارنة عدة مرضى.</p>
+<table>
+<thead>
+<tr>
+<th>المريض</th>
+<th>مثال للعرض</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ahmed Al-Mansoor (<code>p-101</code>)</td>
+<td>درجة منخفضة (16/100) وإشارات عالية الخطورة</td>
+</tr>
+<tr>
+<td>Omar Al-Harbi (<code>p-103</code>)</td>
+<td>درجة جيدة (82/100)، مرحلة أساس (baseline)</td>
+</tr>
+<tr>
+<td>Hassan Al-Zahrani (<code>p-105</code>)</td>
+<td>درجة متوسطة (54/100)، مرحلة شخصية مزروعة مع 16 يومًا من السجل</td>
+</tr>
+</tbody>
+</table>
+<p>لدى المريض ذي الـ 16 يومًا 16 قراءة وسجل نوم مؤرخًا تجريبيًا، لذا تستطيع واجهة المستشفى
+إظهار اكتمال حد الـ 14 يومًا للتدريب. مرحلة النموذج المعروضة هي حالة تجريبية مزروعة؛ وليست
+دليلًا على حدوث عملية تدريب حيّة لخدمة AI على تلك التركيبة.</p>
+<ol>
+<li><strong>ابدأ من الشاشة الرئيسية للمريض.</strong> أشر إلى النظرة الصحية العامة وآخر القراءات
+والخطوة التالية والفحص الأمني.</li>
+<li><strong>افتح Log Vitals.</strong> اعرض القياسات اليدوية المدعومة، واشرح أن المرضى يمكنهم إدخال
+القراءات حتى عند عدم توصيل جهاز.</li>
+<li><strong>اعرض حالة Health Connect.</strong> اشرح أن القيم المستوردة تعتمد على منح المستخدم كل إذن،
+وأن تطبيق Android يقرأ السجلات من نافذة آخر سبعة أيام.</li>
+<li><strong>افتح الرفيق الذكي.</strong> اعرض سؤالًا أو سير عمل صورة نموذجية. إذا عرضت
+الاستخراج، فأشر إلى أن المريض يؤكد القراءات المقترحة قبل حفظها.</li>
+<li><strong>اعرض شاشات الصحة ورمضان.</strong> غطِّ بإيجاز النوم والنشاط والطعام وتقييم الصيام.</li>
+<li><strong>اعرض شاشة SOS دون الضغط عليها.</strong> اشرح إذن الموقع ورابط الخرائط والتسليم المُعدّ
+للعائلة/المستشفى.</li>
+<li><strong>انتقل إلى بوابة المستشفى.</strong> افتح النظرة العامة، واختر Ahmed، ثم استخدم الدليل
+لمقارنة المثالين صاحب الدرجة الجيدة والدرجة المتوسطة. راجع ملف مريض، وأقرّ بتنبيه
+تجريبي، واعرض التقارير أو رسائل فريق الرعاية.</li>
+<li><strong>اختم بالحدود.</strong> يساعد DHT في تنظيم المراقبة والمتابعة؛ والقرارات الطبية يتخذها
+المختصون، ويجب الاتصال بخدمات الطوارئ مباشرة عند الحاجة.</li>
+</ol>
+<h2 id="سِناريو-المُقدِّم-حوالي-4-دقائق">سِناريو المُقدِّم (حوالي 4 دقائق)</h2>
+<h3 id="الافتتاحية">الافتتاحية</h3>
+<blockquote>
+<p>مرحبًا. هذا هو DHT، أو Digital Health Twin. صُمم ليربط معلومات المريض الصحية اليومية
+بالأشخاص الذين يساعدون في رعايته. يتشارك تطبيق المريض وبوابة المستشفى القراءات
+والتنبيهات والفحوصات والمحادثات في سير عمل واحد.</p>
+</blockquote>
+<h3 id="تطبيق-المريض-1">تطبيق المريض</h3>
+<blockquote>
+<p>في الشاشة الرئيسية للمريض، نجمع المعلومات الأكثر صلة بالموضوع معًا: القراءات الحديثة،
+والحالة الصحية، والتنبيهات الحالية، والخطوة التالية المقترحة. يمكن للمريض إضافة القياسات
+يدويًا أو، على Android، ربط Google Health Connect واختيار أنواع البيانات التي يشاركها.
+تشمل البيانات المدعومة ضغط الدم وسكر الدم ومعدل ضربات القلب وتشبّع الأكسجين والنشاط
+والتمارين والنوم وسجلات التغذية المؤهلة.</p>
+</blockquote>
+<blockquote>
+<p>يمنح الرفيق الذكي المرضى طريقة أخرى لطرح الأسئلة حول معلوماتهم الصحية. ويمكنهم أيضًا
+إرفاق صورة، مثل قراءة جهاز أو وجبة. إذا اقترح الذكاء الاصطناعي قياسًا من تلك الصورة،
+فالمراجع المريض يؤكده قبل أن يصبح جزءًا من السجل.</p>
+</blockquote>
+<h3 id="السلامة-والتواصل">السلامة والتواصل</h3>
+<blockquote>
+<p>يدعم DHT أيضًا فحوصات أمان قابلة للضبط. إذا فات فحص خارج نافذة نوم المريض، يمكن
+للنظام إنشاء تنبيه لسير عمل الرعاية ومحاولة إشعارات مُعدَّة. ويمكن للمريض أيضًا تفعيل
+SOS. عندما يستطيع الهاتف تقديم موقع حالي، يتضمن التنبيه رابط خريطة للعائلة أو المستشفى.</p>
+</blockquote>
+<blockquote>
+<p>هذه التنبيهات لا تتصل بخدمات الطوارئ تلقائيًا. فهي تساعد الأشخاص المُعدّين على تلقي
+المعلومات؛ ولا تغني عن طلب النجدة الطارئة.</p>
+</blockquote>
+<h3 id="بوابة-المستشفى-1">بوابة المستشفى</h3>
+<blockquote>
+<p>في جانب المستشفى، يستطيع الطاقم ترتيب دليل المرضى وتصفيته، ومراجعة التنبيهات، وفتح
+قراءات المريض وسجله. يمكنهم الإقرار بتنبيه، وإرسال التواصل المتاح مع العائلة، وإضافة
+ملاحظات سريرية، ومراسلة المريض. تُحدِّث البوابة البيانات في الخلفية أثناء فتحها.</p>
+</blockquote>
+<blockquote>
+<p>يمكن إنشاء التقارير لمريض محدد وتصديرها بصيغة PDF. يستطيع المساعد الذكي الإجابة عن
+الأسئلة واقتراح إجراءات، لكن الوصول يخضع لصلاحيات الطاقم والمختص يبقى متحكمًا في قرار
+التنفيذ.</p>
+</blockquote>
+<h3 id="الخاتمة">الخاتمة</h3>
+<blockquote>
+<p>الهدف تسهيل تنظيم المراقبة والمتابعة المستمرة. DHT أداة دعم، وليست نظامًا تشخيصيًا
+ولا بديلاً عن الحكم السريري. بعض الميزات تعتمد أيضًا على أذونات الهاتف وعلى قيام المؤسسة
+بإعداد الخدمات الخارجية.</p>
+</blockquote>
+<h2 id="هيكل-الشرائح-المختصر">هيكل الشرائح المختصر</h2>
+<ol>
+<li><strong>الفجوة:</strong> يمكن أن تكون المعلومات الصحية والمتابعة موزعة بين التطبيقات والمحادثات.</li>
+<li><strong>المنتج:</strong> تطبيق Android للمريض متصل ببوابة مراقبة للمستشفى.</li>
+<li><strong>سير عمل المريض:</strong> تسجيل البيانات أو استيرادها، ومراجعة الاتجاهات، وطرح الأسئلة،
+وإكمال الفحوصات.</li>
+<li><strong>سير عمل فريق الرعاية:</strong> فرز التنبيهات، ومراجعة سجل المريض، والتواصل، والتوثيق.</li>
+<li><strong>السلامة والذكاء الاصطناعي:</strong> القواعد، والنمذجة الشخصية الاختيارية، والفحوصات، وSOS،
+والمراجعة البشرية.</li>
+<li><strong>الخطوة التالية:</strong> العرض باستخدام بيانات اختبار، وتحديد التكاملات التي تريد المؤسسة
+إعدادها.</li>
+</ol>
+<h2 id="الإعداد-والادعاءات-التي-يجب-أن-تبقى-دقيقة">الإعداد والادعاءات التي يجب أن تبقى دقيقة</h2>
+<ul>
+<li><strong>الوضع السريري:</strong> لا تصف درجة الخطر أو LSTM بأنها مُصادَق عليها سريريًا أو تشخيصية أو
+مثبت أنها تحسّن النتائج. يتعلم الـ LSTM الحالي من تقديرات القواعد السريرية، وليس من
+مجموعة مُثبتة من نتائج المرضى.</li>
+<li><strong>توفر الذكاء الاصطناعي:</strong> تتطلب ميزات Gemini الحية خدمة AI وبيانات الاعتماد. بعض
+المسارات لديها بدائل قائمة على القواعد أو مُولَّدة محليًا، وهي ليست بمثابة استجابة AI
+حية.</li>
+<li><strong>Health Connect:</strong> يدعم هذا الجسر الأصلي (native bridge) نظام Android فقط. تتطلب
+الاستيرادات توفر Health Connect ومنح كل إذن قراءة ذي صلة. يمكن لعامل المزامنة في
+الخلفية أن يعمل كل ست ساعات تقريبًا، لكن Android قد يؤجلها.</li>
+<li><strong>موقع SOS:</strong> يُضاف رابط خريطة فقط عندما يعيد الهاتف إحداثيات صالحة. يحاول جسر
+Android الحالي استخدام مزودي GPS والشبكة المفعّلين؛ وقد يظل الاستقبال الداخلي وإعدادات
+الجهاز وحالة الإذن تمنع التحديد.</li>
+<li><strong>رسائل العائلة:</strong> يجب إعداد بيانات اعتماد WhatsApp أو Gmail وتفاصيل جهات الاتصال.
+يتطلب التسليم عبر قالب Meta لـ SOS عنصرًا نائبًا معتمدًا مثل <code>{{1}}</code>. إذا رفض Meta
+قالبًا، فـ Gmail ليس بديلاً إلا عند تفعيله وإعداده ووجود بريد إلكتروني للجهة. قبول
+المزود لا يعني دائمًا أن المستلم تلقى الرسالة.</li>
+<li><strong>الإشعارات الفورية (Push):</strong> يتطلب التسليم إعداد Firebase، وخدمة Redis قابلة للوصول،
+وعامل API push منفصلًا.</li>
+<li><strong>التذكيرات:</strong> يمكن للمرضى تسجيل ما إذا كان الدواء قد أُخذ، وتتضمن إعدادات رمضان تفضيلات
+توقيت الدواء. لا تَعِد بتذكير دوائي يومي آلي في العرض؛ فسير عمل تسليم مجدول ومُتحقَّق
+ليس حاليًا جزءًا من هذا الدليل.</li>
+<li><strong>بيانات الاختبار:</strong> الملفات التجريبية والقراءات النموذجية المُولَّدة مخصصة للعرض. لا
+تقدّم أعدادًا أو درجات أو تنبيهات تجريبية كأنها نتائج مرضى حقيقية.</li>
+<li><strong>عرض SOS:</strong> استخدم سير عمل وهميًا أو تجريبيًا فقط. لا تفعّل تنبيهًا طارئًا حقيقيًا لمجرد
+عرض الواجهة.</li>
+</ul>
+<h2 id="خريطة-المستودع-repository-map">خريطة المستودع (Repository map)</h2>
+<ul>
+<li>تطبيق المريض (Android): <a href="./apps/mobile/"><code>apps/mobile/</code></a></li>
+<li>بوابة المستشفى: <a href="./apps/hospital/"><code>apps/hospital/</code></a></li>
+<li>الـ API وتسليم الإشعارات: <a href="./services/api/"><code>services/api/</code></a></li>
+<li>خدمة الذكاء الاصطناعي: <a href="./apps/ai-service/"><code>apps/ai-service/</code></a></li>
+<li>إعداد المشروع وملاحظات التكامل: <a href="./README.md"><code>README.md</code></a></li>
+</ul>
+
+</body>
+</html>

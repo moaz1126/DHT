@@ -1033,7 +1033,7 @@ test('responding to check-in cancels escalation & background scheduler triggers 
   }
 });
 
-test('seedDemoHospitalDataIfEmpty populates h1, 4 staff, 6 patients (p-101..p-106), alerts, notes, and hashed passwords', () => {
+test('seedDemoHospitalDataIfEmpty populates the hospital demo cohort with consistent model histories', () => {
   resetDb();
   seedDemoHospitalDataIfEmpty();
 
@@ -1045,9 +1045,27 @@ test('seedDemoHospitalDataIfEmpty populates h1, 4 staff, 6 patients (p-101..p-10
 
   for (const pid of ['p-101', 'p-102', 'p-103', 'p-104', 'p-105', 'p-106']) {
     assert.ok(store.getProfile(pid), `Missing seeded patient ${pid}`);
-    assert.ok(store.listReadings(pid).length >= 7, `Expected 7-day readings for ${pid}`);
-    assert.ok(store.listSleepSessions(pid).length >= 7, `Expected 7-night sleeps for ${pid}`);
+    assert.ok(
+      store.isHospitalLinkedToPatient('h1', pid),
+      `Patient ${pid} is not in the demo directory`
+    );
+    assert.ok(store.listReadings(pid).length >= 7, `Expected seeded readings for ${pid}`);
+    assert.ok(store.listSleepSessions(pid).length >= 7, `Expected seeded sleep history for ${pid}`);
   }
+
+  const ahmedPrediction = store.listPredictions('p-101').at(-1);
+  const healthyPrediction = store.listPredictions('p-103').at(-1);
+  const trainedPrediction = store.listPredictions('p-105').at(-1);
+  assert.equal(ahmedPrediction?.healthScore, 16);
+  assert.equal(healthyPrediction?.healthScore, 82);
+  assert.equal(trainedPrediction?.healthScore, 54);
+  assert.equal(trainedPrediction?.phase, 'personalized_lstm');
+  assert.equal(trainedPrediction?.trainingDaysCount, 16);
+  assert.equal(store.listReadings('p-105').length, 16);
+  assert.equal(store.listSleepSessions('p-105').length, 16);
+
+  seedDemoHospitalDataIfEmpty(store);
+  assert.equal(store.listReadings('p-105').length, 16, 'Demo history backfill should be idempotent');
 
   for (const alertId of ['al-101', 'al-102', 'al-104']) {
     assert.ok(store.getAlertById(alertId), `Missing seeded alert ${alertId}`);
@@ -1228,6 +1246,24 @@ test('patient demo login uses the seeded patient ID when its email is anonymized
     assert.equal(response.profile.id, 'p-101');
     assert.equal(response.profile.email, 'anonymous+demo@example.invalid');
     assert.equal(verifyAuthToken(response.token)?.sub, 'p-101');
+
+    const selectedDemo = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/auth/patient/demo-login',
+      body: { patientId: 'p-105' },
+    });
+    assert.equal(selectedDemo.status, 200);
+    assert.equal(
+      (selectedDemo.json() as { profile: { id: string } }).profile.id,
+      'p-105'
+    );
+
+    const unknownDemo = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/auth/patient/demo-login',
+      body: { patientId: 'p-999' },
+    });
+    assert.equal(unknownDemo.status, 400);
 
     env.enableDemoAuth = false;
     const disabled = await injectRequest(app, {

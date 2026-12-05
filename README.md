@@ -84,6 +84,24 @@ Mobile patient demo: use **Demo Patient Sign-In (Ahmed)**. This demo route requi
 `ENABLE_DEMO_AUTH=true` in production and signs into the seeded demo patient by its internal ID,
 so anonymizing the account email does not break the demo button.
 
+### Hospital presentation patients
+
+Sign in to a hospital demo account above and open **Patients** to compare the seeded sample
+profiles. The Ahmed patient button signs into one patient account only; the hospital directory is
+where staff can review the full cohort.
+
+| Demo patient | Example in the directory |
+|---|---|
+| Ahmed Al-Mansoor (`p-101`) | Low health score (16/100), high-risk example |
+| Omar Al-Harbi (`p-103`) | Good health score (82/100), baseline phase |
+| Hassan Al-Zahrani (`p-105`) | Medium health score (54/100), personalized phase with 16/14 demo training days |
+
+These are synthetic presentation records, not real patients or clinical outcome data. Existing
+seeded databases are backfilled with missing dated sample readings, sleep, and prediction records
+without replacing records already present. The 16/14 display is seeded demo state and history; the
+AI service must be running and receive a prediction request to create a real per-user model
+artifact.
+
 ### Family notification delivery status
 
 The API records a Twilio message as pending when Twilio accepts it. Only a signed Twilio

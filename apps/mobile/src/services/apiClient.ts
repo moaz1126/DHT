@@ -560,10 +560,14 @@ export async function loginPatient(
   });
 }
 
-export async function loginDemoPatient(): Promise<ApiResult<PatientAuthResponse>> {
+export type DemoPatientId = 'p-101' | 'p-102' | 'p-103' | 'p-104' | 'p-105' | 'p-106';
+
+export async function loginDemoPatient(
+  patientId: DemoPatientId = 'p-101'
+): Promise<ApiResult<PatientAuthResponse>> {
   return requestApi('/api/auth/patient/demo-login', {
     method: 'POST',
-    body: {},
+    body: { patientId },
     auth: false,
   });
 }

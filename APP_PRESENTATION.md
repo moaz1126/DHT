@@ -158,6 +158,21 @@ clinically-validated prediction model. Treat its output as a review aid, not a m
 For a short demonstration, use a demo account and non-emergency sample data. Do not send a real SOS
 or contact real family members during a presentation.
 
+### Seeded hospital examples
+
+Sign in to a hospital demo account and open its patient directory. The one-tap Ahmed patient
+sign-in represents Ahmed only; use the hospital portal to compare multiple patients.
+
+| Patient | Example to show |
+|---|---|
+| Ahmed Al-Mansoor (`p-101`) | Low score (16/100) and high-risk signals |
+| Omar Al-Harbi (`p-103`) | Good score (82/100), baseline phase |
+| Hassan Al-Zahrani (`p-105`) | Medium score (54/100), seeded personalized phase with 16 days of history |
+
+The 16-day patient has 16 dated demo readings and sleep records, so the hospital UI can show the
+14-day training threshold as complete. The displayed model phase is seeded demo state; it is not
+proof that a live AI-service training run occurred on that installation.
+
 1. **Start on the patient home screen.** Point out the health overview, latest readings, next step,
    and safety check-in.
 2. **Open Log Vitals.** Show the supported manual measurements and explain that patients can enter
@@ -170,8 +185,9 @@ or contact real family members during a presentation.
    assessment.
 6. **Show the SOS screen without pressing it.** Explain location permission, the Maps link, and
    configured family/hospital delivery.
-7. **Switch to the hospital portal.** Open the overview, select a patient, review the patient
-   profile, acknowledge a demo alert, and show reports or care-team messages.
+7. **Switch to the hospital portal.** Open the overview, select Ahmed, then use the directory to
+   compare the good-score and medium-score examples. Review a patient profile, acknowledge a demo
+   alert, and show reports or care-team messages.
 8. **Close on the boundary.** DHT helps organize monitoring and follow-up; clinicians make care
    decisions, and emergency services must still be contacted directly when needed.
 

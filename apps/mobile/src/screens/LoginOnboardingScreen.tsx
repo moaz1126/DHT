@@ -5,6 +5,7 @@ import {
   loginDemoPatient,
   loginPatient,
   registerPatient,
+  type DemoPatientId,
   type PatientAuthResponse,
 } from '../services/apiClient.js';
 
@@ -99,11 +100,11 @@ export function LoginOnboardingScreen({
     onAuthenticated(res.data);
   }
 
-  async function handleDemoSignIn() {
+  async function handleDemoSignIn(patientId: DemoPatientId) {
     if (submitting) return;
     setSubmitting(true);
     setErrorMsg('');
-    const res = await loginDemoPatient();
+    const res = await loginDemoPatient(patientId);
     setSubmitting(false);
 
     if (!res.ok) {
@@ -158,6 +159,13 @@ export function LoginOnboardingScreen({
     }
     onAuthenticated(res.data);
   }
+
+  const demoPatients: { id: DemoPatientId; label: string }[] = [
+    { id: 'p-101', label: t.demoPatientAhmed },
+    { id: 'p-103', label: t.demoPatientOmar },
+    { id: 'p-105', label: t.demoPatientHassan },
+    { id: 'p-102', label: t.demoPatientFatima },
+  ];
 
   return (
     <scroll-view className="dht-scroll" scroll-orientation="vertical">
@@ -273,15 +281,21 @@ export function LoginOnboardingScreen({
                 </text>
               </view>
 
-              <view
-                className="dht-btn-outline"
-                style={{ marginTop: '10px', opacity: submitting ? 0.65 : 1 }}
-                bindtap={() => void handleDemoSignIn()}
-              >
-                <text className="dht-btn-outline-text">
-                  {submitting ? t.authenticatingBtn : t.demoLoginBtn}
-                </text>
-              </view>
+              <text className="dht-settings-title" style={{ marginTop: '14px' }}>
+                {t.demoProfilesTitle}
+              </text>
+              {demoPatients.map((patient) => (
+                <view
+                  key={patient.id}
+                  className="dht-btn-outline"
+                  style={{ marginTop: '8px', opacity: submitting ? 0.65 : 1 }}
+                  bindtap={() => void handleDemoSignIn(patient.id)}
+                >
+                  <text className="dht-btn-outline-text">
+                    {submitting ? t.authenticatingBtn : patient.label}
+                  </text>
+                </view>
+              ))}
               <text
                 className="dht-muted"
                 style={{ marginTop: '6px', textAlign: isRtl ? 'right' : 'left' }}
