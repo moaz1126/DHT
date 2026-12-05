@@ -48,7 +48,7 @@ export const env = {
       : process.env.ENABLE_DEMO_AUTH !== 'false',
   corsOrigins,
   dbPath: process.env.DHT_DB_PATH?.trim() || path.resolve(__dirname, '../../data/dht.db'),
-  publicApiBaseUrl: process.env.PUBLIC_API_BASE_URL?.trim().replace(/\/$/, '') || '',
+  publicApiBaseUrl: process.env.PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '') || '',
   supabaseUrl: process.env.SUPABASE_URL || '',
   supabaseServiceKey:
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '',
@@ -56,10 +56,17 @@ export const env = {
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
   twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
   twilioWhatsappFrom: process.env.TWILIO_WHATSAPP_FROM || 'whatsapp:+14155238886',
-  twilioSmsFrom: process.env.TWILIO_SMS_FROM || '',
   whatsappCloudToken: process.env.WHATSAPP_CLOUD_TOKEN || '',
   whatsappPhoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
-  fcmServerKey: process.env.FCM_SERVER_KEY || '',
+  whatsappTemplateName: process.env.WHATSAPP_TEMPLATE_NAME || '',
+  whatsappTemplateLanguage: process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en_US',
+  whatsappTemplateIncludeAlert: process.env.WHATSAPP_TEMPLATE_INCLUDE_ALERT === 'true',
+  gmailClientId: process.env.GMAIL_CLIENT_ID || '',
+  gmailClientSecret: process.env.GMAIL_CLIENT_SECRET || '',
+  gmailRefreshToken: process.env.GMAIL_REFRESH_TOKEN || '',
+  gmailFromEmail: process.env.GMAIL_FROM_EMAIL || '',
+  pushNotificationsEnabled: process.env.PUSH_NOTIFICATIONS_ENABLED === 'true',
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID?.trim() || '',
 };
 
 export function isCorsOriginAllowed(origin?: string): boolean {

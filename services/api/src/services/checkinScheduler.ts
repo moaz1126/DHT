@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Alert, CheckInConfig, CheckInEvent, NotificationChannel, SleepSession } from '@dht/types';
 import { getStore } from '../store/sqliteStore';
 import { notifyFamilyContacts, sendWhatsAppMessage } from './notifications';
+import { enqueuePushNotification } from './pushNotificationQueue';
 
 export type EmitHospitalAlertFn = (hospitalId: string, alert: Alert) => number | void;
 export type EmitPatientCheckInFn = (userId: string, event: CheckInEvent) => void;
@@ -182,12 +183,12 @@ export async function processOverdueCheckIns(
       const contacts = store.getContactsForUser(userId);
       const deliveries = await notifyFamilyContacts(contacts, alert, {
         whatsappEnabled: features.familyAlertsWhatsapp && config.whatsappAlertEnabled,
-        smsEnabled: features.familyAlertsSms,
+        emailEnabled: features.familyAlertsEmail,
       });
 
       const sentChannels = new Set<NotificationChannel>();
       for (const d of deliveries) {
-        if (d.status === 'sent') {
+        if (d.delivered) {
           sentChannels.add(d.channel);
         }
       }
@@ -209,6 +210,8 @@ export async function processOverdueCheckIns(
         if (features.hospitalAlertsWhatsapp && hosp?.contactWhatsapp) {
           await sendWhatsAppMessage(hosp.contactWhatsapp, `🏥 DHT Emergency: ${alert.message}`, {
             recipientName: hosp.name,
+            userId,
+            alertId: alert.id,
           });
         }
       }
@@ -216,6 +219,14 @@ export async function processOverdueCheckIns(
     }
 
     store.addAlert(alert);
+    try {
+      await enqueuePushNotification(
+        { kind: 'checkin_missed', userId, alertId: alert.id },
+        alert.id
+      );
+    } catch (error) {
+      console.error(`[push] Unable to enqueue missed check-in notification ${alert.id}`, error);
+    }
     escalatedAlerts.push(alert);
   }
 

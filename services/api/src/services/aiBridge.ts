@@ -173,16 +173,16 @@ export async function runPredictionAndDispatchAlerts(
       const contacts = store.getContactsForUser(userId);
       const deliveries = await notifyFamilyContacts(contacts, alert, {
         whatsappEnabled: features.familyAlertsWhatsapp,
-        smsEnabled: features.familyAlertsSms,
+        emailEnabled: features.familyAlertsEmail,
       });
 
       const sentChannels = new Set<NotificationChannel>();
       for (const d of deliveries) {
-        if (d.status === 'sent') {
+        if (d.delivered) {
           sentChannels.add(d.channel);
         }
       }
-      alert.familyNotified = deliveries.some((d) => d.status === 'sent');
+      alert.familyNotified = deliveries.some((d) => d.delivered);
       if (alert.familyNotified) {
         alert.familyNotifiedAt = alert.createdAt;
         alert.familyNotifiedBy = 'Clinical AI';
@@ -200,6 +200,8 @@ export async function runPredictionAndDispatchAlerts(
         if (features.hospitalAlertsWhatsapp && hosp?.contactWhatsapp) {
           await sendWhatsAppMessage(hosp.contactWhatsapp, `🏥 DHT Patient Alert: ${alert.message}`, {
             recipientName: hosp.name,
+            userId,
+            alertId: alert.id,
           });
         }
       }

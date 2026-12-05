@@ -377,14 +377,14 @@ export function generateClinicalReportPdfBlob(
   }
 
   if ((patient.emergencyContacts || []).length > 0) {
-    doc.drawSectionTitle('7. Emergency Family Contacts (WhatsApp / SMS)');
+    doc.drawSectionTitle('7. Emergency Family Contacts (WhatsApp / Email)');
     doc.drawTable(
-      ['Contact Name', 'Relation', 'Phone / WhatsApp', 'Escalation Tiers'],
+      ['Contact Name', 'Relation', 'Phone / WhatsApp / Email', 'Escalation Tiers'],
       [145, 95, 145, 125],
       (patient.emergencyContacts || []).map((c) => [
         c.name,
         c.relation,
-        c.whatsapp || c.phone,
+        [c.whatsapp || c.phone, c.email].filter(Boolean).join(' / '),
         c.notifyOn.join(', '),
       ])
     );
@@ -1059,14 +1059,14 @@ async function generateArabicCanvasPdfBlob(
   }
 
   if ((patient.emergencyContacts || []).length > 0) {
-    renderer.drawSectionTitle('7. جهات اتصال الطوارئ العائلية (واتساب / SMS)');
+    renderer.drawSectionTitle('7. جهات اتصال الطوارئ العائلية (واتساب / البريد الإلكتروني)');
     renderer.drawTable(
-      ['الاسم', 'صلة القرابة', 'واتساب / الجوال', 'مستويات التنبيه'],
+      ['الاسم', 'صلة القرابة', 'واتساب / الجوال / البريد', 'مستويات التنبيه'],
       [145, 95, 145, 125],
       (patient.emergencyContacts || []).map((c) => [
         c.name,
         localizeText(c.relation, 'ar'),
-        c.whatsapp || c.phone,
+        [c.whatsapp || c.phone, c.email].filter(Boolean).join(' / '),
         c.notifyOn.map((lvl) => translateRiskLevel(lvl, 'ar')).join('، '),
       ])
     );

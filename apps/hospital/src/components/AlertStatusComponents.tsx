@@ -350,8 +350,18 @@ export function AlertNotifyTelemetryPanel({
   if (!result) return null;
 
   const waDeliveries = result.deliveries.filter((d) => Boolean(d.waMeLink));
-  const isManualConfirmed = familyNotified && !result.anySent;
-  const isSent = result.anySent || isManualConfirmed;
+  const isPending = result.pendingCount > 0 && !familyNotified;
+  const isManualConfirmed = familyNotified && !result.anySent && result.pendingCount === 0;
+  const isCallbackConfirmed = familyNotified && result.pendingCount > 0;
+  const isSent = result.anySent || isManualConfirmed || isCallbackConfirmed;
+  const pendingDetails = result.deliveries
+    .filter(
+      (d) =>
+        !d.delivered &&
+        d.error &&
+        ['accepted', 'queued', 'sending', 'sent'].includes(d.status)
+    )
+    .map((d) => d.error);
 
   const containerClasses =
     tone === 'banner'
@@ -366,16 +376,17 @@ export function AlertNotifyTelemetryPanel({
     <div className={`mt-2 rounded-xl border px-3 py-2 text-[11px] ${containerClasses}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 font-semibold">
-          {result.anySent ? (
+          {result.anySent || isCallbackConfirmed ? (
             <span className="inline-flex items-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              ✓ {t.alerts.deliverySentBadge} ({result.sentCount})
+              ✓ {t.alerts.deliverySentBadge}
+              {result.anySent ? ` (${result.sentCount})` : ''}
               {result.deliveries
-                .filter((d) => d.status === 'sent')
+                .filter((d) => d.delivered)
                 .map((d) => `${d.recipientName} (${translateChannel(d.channel, locale)})`)
                 .join(' • ')
                 ? ` — ${result.deliveries
-                    .filter((d) => d.status === 'sent')
+                    .filter((d) => d.delivered)
                     .map((d) => `${d.recipientName} (${translateChannel(d.channel, locale)})`)
                     .join(' • ')}`
                 : ''}
@@ -389,6 +400,11 @@ export function AlertNotifyTelemetryPanel({
             <span className="inline-flex items-center gap-1">
               <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
               {t.alerts.noContactsOnFile}
+            </span>
+          ) : isPending ? (
+            <span className="inline-flex items-center gap-1">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
+              {t.alerts.deliveryPending}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1">
@@ -410,11 +426,17 @@ export function AlertNotifyTelemetryPanel({
         </button>
       </div>
 
-      {(!result.anySent && (waDeliveries.length > 0 || !familyNotified)) && (
+      {pendingDetails.length > 0 && (
+        <p className="mt-1 text-[10px] opacity-80">
+          {t.alerts.deliveryDetails} {pendingDetails.join(' • ')}
+        </p>
+      )}
+
+      {(!result.anySent && !isPending && (waDeliveries.length > 0 || !familyNotified)) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {waDeliveries.map((d, idx) => (
             <a
-              key={`${d.contactId || d.phone}-${idx}`}
+              key={`${d.contactId || d.phone || d.email}-${idx}`}
               href={d.waMeLink}
               target="_blank"
               rel="noopener noreferrer"

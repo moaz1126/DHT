@@ -108,8 +108,8 @@ const EXACT_AR: Record<string, string> = {
 
   '19-day personal LSTM detects a strong upward BP + resting BPM trajectory triggered by 4.3h fragmented sleep and high-sodium Suhoor.':
     'رصد نموذج LSTM الشخصي (19 يوماً) ارتفاعاً متصاعداً في الضغط ونبض الراحة مرتبطاً بنوم متقطع 4.3 ساعات وسحور عالي الصوديوم.',
-  'SpO2 dipped to 92% alongside 3.9h sleep and a missed awake check-in. Family son Faisal alerted automatically via WhatsApp.':
-    'انخفض تشبع الأكسجين إلى 92% مع نوم 3.9 ساعات وعدم الرد على الفحص اليومي. تم إشعار الابن فيصل تلقائياً عبر واتساب.',
+  'SpO2 dipped to 92% alongside 3.9h sleep and a missed awake check-in. Family contact alerted automatically via WhatsApp.':
+    'انخفض تشبع الأكسجين إلى 92% مع نوم 3.9 ساعات وعدم الرد على الفحص اليومي. تم إشعار أحد أفراد العائلة تلقائياً عبر واتساب.',
   'Pre-Iftar glucose drifted down to 76 mg/dL (Ramadan borderline hypoglycemia threshold <80 mg/dL).':
     'انخفض سكر ما قبل الإفطار إلى 76 ملجم/دل (قريب من حد الهبوط في رمضان <80 ملجم/دل).',
   'Post-dinner glycemic excursion reached 214 mg/dL. Reinforced medical guidance against daytime fasting due to Type 1 glycemic variability.':
@@ -129,8 +129,8 @@ const EXACT_AR: Record<string, string> = {
   'Advise against fasting tomorrow until BP stabilizes <140/90':
     'النصح بعدم صيام الغد حتى يستقر الضغط أقل من 140/90',
   'Reduce dietary sodium below 1,500mg/day': 'خفض الصوديوم الغذائي لأقل من 1,500 ملجم يومياً',
-  'Call patient or son Faisal (+966 50 774 3319) immediately to verify respiratory comfort':
-    'الاتصال بالمريضة أو الابن فيصل (+966 50 774 3319) فوراً للاطمئنان على التنفس',
+  'Call patient or family contact immediately to verify respiratory comfort':
+    'الاتصال بالمريضة أو أحد أفراد العائلة فوراً للاطمئنان على التنفس',
   'Assess ankle edema or nocturnal dyspnea triggers': 'فحص احتباس السوائل أو ضيق التنفس الليلي',
   'Advise complex carbs + protein at Suhoor': 'التوصية بكربوهيدرات معقدة وبروتين في السحور',
   'Set extra 15:00 glucose check alert': 'ضبط تنبيه إضافي لفحص السكر الساعة 3:00 عصراً',

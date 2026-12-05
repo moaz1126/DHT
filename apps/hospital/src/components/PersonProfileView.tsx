@@ -150,6 +150,7 @@ export function PersonProfileView({
   const [cName, setCName] = useState('');
   const [cRelation, setCRelation] = useState('');
   const [cPhone, setCPhone] = useState('');
+  const [cEmail, setCEmail] = useState('');
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState('');
   const [ackError, setAckError] = useState('');
@@ -261,7 +262,10 @@ export function PersonProfileView({
   async function submitFamilyContact(e: React.FormEvent) {
     e.preventDefault();
     setContactError('');
-    if (!cName.trim() || cPhone.replace(/\D/g, '').length < 6) {
+    if (
+      !cName.trim() ||
+      (!cEmail.trim() && cPhone.replace(/\D/g, '').length < 6)
+    ) {
       setContactError(t.profile.contactValidationError);
       return;
     }
@@ -270,13 +274,15 @@ export function PersonProfileView({
       await onAddEmergencyContact(patient.userId, {
         name: cName.trim(),
         relation: cRelation.trim() || 'Family',
-        phone: cPhone.trim(),
-        whatsapp: cPhone.trim(),
+        phone: cPhone.trim() || undefined,
+        whatsapp: cPhone.trim() || undefined,
+        email: cEmail.trim() || undefined,
         notifyOn: ['high', 'critical', 'emergency'],
       });
       setCName('');
       setCRelation('');
       setCPhone('');
+      setCEmail('');
     } catch (err) {
       setContactError(err instanceof Error ? err.message : t.profile.contactSaveError);
     } finally {
@@ -599,29 +605,33 @@ export function PersonProfileView({
             </p>
           ) : (
             pingDeliveries.map((d, idx) => {
-              const isSent = d.status === 'sent';
+              const isDelivered = Boolean(d.delivered);
+              const isSubmitted =
+                ['accepted', 'queued', 'sending', 'sent'].includes(d.status) && !d.delivered;
               const isSimulated = d.status === 'unconfigured_simulated';
               return (
                 <div
-                  key={`${d.contactId || d.phone}-${d.channel}-${idx}`}
+                  key={`${d.contactId || d.phone || d.email}-${d.channel}-${idx}`}
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
-                    isSent
+                    isDelivered
                       ? 'border-green-200 bg-green-50 text-green-900'
-                      : isSimulated
+                      : isSubmitted || isSimulated
                       ? 'border-amber-200 bg-amber-50 text-amber-900'
                       : 'border-red-200 bg-red-50 text-red-900'
                   }`}
                 >
                   <div>
                     <p className="font-bold">
-                      {isSent
+                      {isDelivered
+                        ? `✓ ${t.profile.pingDeliveredSuccess}`
+                        : isSubmitted
                         ? `✓ ${t.profile.pingSentSuccess}`
                         : isSimulated
                         ? `⚠ ${t.profile.pingUnconfiguredNotice}`
                         : `✕ ${t.profile.pingFailedNotice}${d.error ? ` — ${d.error}` : ''}`}
                     </p>
                     <p className="mt-0.5 text-[11px] opacity-90">
-                      {d.recipientName} (<span dir="ltr">{d.phone}</span>) •{' '}
+                      {d.recipientName} (<span dir="ltr">{d.phone || d.email}</span>) •{' '}
                       {translateChannel(d.channel, locale)}
                       {d.providerId ? ` • ID: ${d.providerId}` : ''}
                     </p>
@@ -1154,12 +1164,14 @@ export function PersonProfileView({
                           {session.durationMinutes} {t.common.minUnit}
                         </p>
                       </div>
-                      <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
-                        <p className="text-[10px] text-slate-400">{t.profile.sessionCalories}</p>
-                        <p className="font-bold text-orange-700 tabular-nums">
-                          {session.caloriesBurned} {t.common.kcal}
-                        </p>
-                      </div>
+                      {session.caloriesBurned !== undefined && (
+                        <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
+                          <p className="text-[10px] text-slate-400">{t.profile.sessionCalories}</p>
+                          <p className="font-bold text-orange-700 tabular-nums">
+                            {session.caloriesBurned} {t.common.kcal}
+                          </p>
+                        </div>
+                      )}
                       {session.distanceKm !== undefined && (
                         <div className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-100">
                           <p className="text-[10px] text-slate-400">{t.profile.sessionDistance}</p>
@@ -1357,8 +1369,18 @@ export function PersonProfileView({
                         </span>
                       </p>
                       <p className="mt-0.5 text-xs font-medium text-green-700">
-                        {t.profile.whatsappPhonePrefix}{' '}
-                        <span dir="ltr">{ec.whatsapp || ec.phone}</span>
+                        {ec.whatsapp || ec.phone ? (
+                          <>
+                            {t.profile.whatsappPhonePrefix}{' '}
+                            <span dir="ltr">{ec.whatsapp || ec.phone}</span>
+                          </>
+                        ) : null}
+                        {ec.email ? (
+                          <>
+                            {ec.whatsapp || ec.phone ? ' • ' : ''}
+                            <span dir="ltr">{ec.email}</span>
+                          </>
+                        ) : null}
                       </p>
                       <p className="mt-1 text-[11px] text-slate-400">
                         {t.profile.alertsOnPrefix}{' '}
@@ -1391,7 +1413,7 @@ export function PersonProfileView({
                   {contactError}
                 </p>
               )}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <input
                   type="text"
                   value={cName}
@@ -1412,6 +1434,14 @@ export function PersonProfileView({
                   value={cPhone}
                   onChange={(e) => setCPhone(e.target.value)}
                   placeholder={t.profile.contactPhonePh}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-green-500 focus:outline-none"
+                />
+                <input
+                  type="email"
+                  dir="ltr"
+                  value={cEmail}
+                  onChange={(e) => setCEmail(e.target.value)}
+                  placeholder={t.profile.contactEmailPh}
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-green-500 focus:outline-none"
                 />
               </div>

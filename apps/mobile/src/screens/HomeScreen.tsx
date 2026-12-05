@@ -25,7 +25,6 @@ interface Props {
   alerts: Alert[];
   recentSessions: ExerciseSession[];
   hcStatus: HealthConnectStatus;
-  hcSimulated?: boolean;
   hcSyncing?: boolean;
   hcNotice?: { ok: boolean; text: string } | null;
   features: FeatureToggles;
@@ -77,7 +76,6 @@ export function HomeScreen({
   alerts,
   recentSessions,
   hcStatus,
-  hcSimulated,
   hcSyncing,
   hcNotice,
   features,
@@ -684,7 +682,9 @@ export function HomeScreen({
               >
                 {[
                   `${latestWorkout.durationMinutes} ${t.minutesShort}`,
-                  `${latestWorkout.caloriesBurned} ${t.kcal}`,
+                  latestWorkout.caloriesBurned !== undefined
+                    ? `${latestWorkout.caloriesBurned} ${t.kcal}`
+                    : '',
                   latestWorkout.intensity
                     ? `${t.workoutIntensityLabel}: ${t.activityLevelShort[latestWorkout.intensity]}`
                     : '',
@@ -869,7 +869,6 @@ export function HomeScreen({
                   style={{ textAlign: isRtl ? 'right' : 'left' }}
                 >
                   {hcStatus.connected ? t.healthConnectConnected : t.connectHealthConnect}
-                  {hcStatus.connected && hcSimulated ? ` ${t.previewTag}` : ''}
                 </text>
                 <text
                   className="dht-muted"

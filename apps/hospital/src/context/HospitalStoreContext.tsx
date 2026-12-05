@@ -141,6 +141,7 @@ export interface PingFamilyResponse {
   deliveries: NotificationDeliveryResult[];
   anySent: boolean;
   sentCount: number;
+  pendingCount: number;
   simulatedCount: number;
   failedCount: number;
   updatedAlert?: Alert;
@@ -301,6 +302,8 @@ interface HospitalStoreValue {
   fetchPatientDetail: (
     patientId: string
   ) => Promise<{ patient: ExtendedPatient; readings: HealthReading[] } | null>;
+  getHospitalWhatsAppNumber: () => Promise<string>;
+  updateHospitalWhatsAppNumber: (contactWhatsapp: string) => Promise<string>;
   listStaff: () => Promise<HospitalStaffSession[]>;
   createStaffMember: (payload: CreateStaffMemberPayload) => Promise<HospitalStaffSession>;
   updateStaffMember: (
@@ -954,6 +957,33 @@ export function HospitalStoreProvider({ children }: { children: ReactNode }) {
     return res.staff ?? [];
   }
 
+  async function getHospitalWhatsAppNumber(): Promise<string> {
+    if (!staffSession?.hospitalId || !token) {
+      throw new Error('Hospital staff session required');
+    }
+    const res = await apiFetch<{ contactWhatsapp: string }>(
+      `/api/hospitals/${encodeURIComponent(staffSession.hospitalId)}/settings/whatsapp`,
+      { token, onUnauthorized: signOut }
+    );
+    return res.contactWhatsapp;
+  }
+
+  async function updateHospitalWhatsAppNumber(contactWhatsapp: string): Promise<string> {
+    if (!staffSession?.hospitalId || !token) {
+      throw new Error('Hospital staff session required');
+    }
+    const res = await apiFetch<{ contactWhatsapp: string }>(
+      `/api/hospitals/${encodeURIComponent(staffSession.hospitalId)}/settings/whatsapp`,
+      {
+        method: 'PATCH',
+        token,
+        onUnauthorized: signOut,
+        body: JSON.stringify({ contactWhatsapp }),
+      }
+    );
+    return res.contactWhatsapp;
+  }
+
   async function createStaffMember(
     payload: CreateStaffMemberPayload
   ): Promise<HospitalStaffSession> {
@@ -1586,6 +1616,8 @@ export function HospitalStoreProvider({ children }: { children: ReactNode }) {
         createCustomer,
         updatePatientProfile,
         fetchPatientDetail,
+        getHospitalWhatsAppNumber,
+        updateHospitalWhatsAppNumber,
         listStaff,
         createStaffMember,
         updateStaffMember,

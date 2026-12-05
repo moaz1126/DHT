@@ -58,13 +58,24 @@ it can run more commands in the hospitals pages as well
 
 
 mobile app ux ui
-GHC
+
 
 chat with a doctor  
 ai give a sussgestion about next thing 
 
-
+remminder of medcation
 
 image upload
-whatsapp
-chat mobile clear
+push notifecations 
+GHC
+
+location 
+gmail family not notified
+
+
+noti
+upload redesign
+ai photos
+messages scroll
+add it ti main dev
+gps

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { IncomingMessage, ServerResponse } from 'node:http';
+import { createHmac } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +38,7 @@ import {
   notifyFamilyContacts,
   sendWhatsAppMessage,
 } from '../src/services/notifications';
+import { buildPushMessage } from '../src/services/pushNotificationDelivery';
 import { db, resetMemoryOrSqliteDb } from '../src/store/memoryStore';
 import { seedDemoHospitalDataIfEmpty } from '../src/store/seedData';
 import { getStore, setStore, SqliteStore } from '../src/store/sqliteStore';
@@ -82,7 +84,12 @@ async function injectRequest(
     req.method = opts.method.toUpperCase();
     req.url = opts.url;
 
-    const payload = opts.body === undefined ? '' : JSON.stringify(opts.body);
+    const payload =
+      opts.body === undefined
+        ? ''
+        : typeof opts.body === 'string'
+          ? opts.body
+          : JSON.stringify(opts.body);
     const lowerHeaders: Record<string, string> = { host: '127.0.0.1' };
     for (const [k, v] of Object.entries(opts.headers || {})) {
       lowerHeaders[k.toLowerCase()] = v;
@@ -137,16 +144,16 @@ test('SQLite store persists profiles, readings, notes, alerts, and SOS across re
       type: 'hospital',
       country: 'SA',
       city: 'Riyadh',
-      contactEmail: 'care@test.sa',
+      contactEmail: 'test-user-01@example.invalid',
       pairCode: 'TEST-2026',
     });
     store1.saveProfile(
       {
         id: 'p-persist',
-        email: 'persist@patient.sa',
+        email: 'test-user-02@example.invalid',
         role: 'patient',
         name: 'Amina Saleh',
-        phone: '0501234567',
+        phone: '+00000000001',
         age: 55,
         weight: 70,
         height: 165,
@@ -157,7 +164,7 @@ test('SQLite store persists profiles, readings, notes, alerts, and SOS across re
             id: 'ec-1',
             name: 'Zaid',
             relation: 'Son',
-            phone: '+966501112233',
+            phone: '+00000000000',
             notifyOn: ['emergency'],
           },
         ],
@@ -213,7 +220,7 @@ test('SQLite store persists profiles, readings, notes, alerts, and SOS across re
     });
     store1.saveStaffAccount({
       id: 'staff-persist',
-      email: 'persist.doc@test.sa',
+      email: 'test-user-03@example.invalid',
       passwordHash: hashPassword('InitStaffPass2026!'),
       name: 'Dr. Persist',
       title: 'Cardiologist',
@@ -225,15 +232,15 @@ test('SQLite store persists profiles, readings, notes, alerts, and SOS across re
     });
     store1.updateStaffAccount('staff-persist', {
       name: 'Dr. Persist Updated',
-      email: 'persist.doc2@test.sa',
+      email: 'test-user-04@example.invalid',
     });
     store1.updateStaffPassword('staff-persist', hashPassword('UpdatedStaffPass2026!'));
     store1.close();
 
     const store2 = new SqliteStore(dbFile);
-    const loadedProfile = store2.getProfileByEmail('persist@patient.sa');
+    const loadedProfile = store2.getProfileByEmail('test-user-02@example.invalid');
     assert.ok(loadedProfile);
-    assert.equal(loadedProfile.profile.phone, '+966501234567');
+    assert.equal(loadedProfile.profile.phone, '+00000000001');
     assert.equal(verifyPassword('SecretPass2026!', loadedProfile.passwordHash!), true);
     assert.equal(store2.getHospitalByPairCode('kfsh-missing'), undefined);
     assert.equal(store2.getHospitalByPairCode('test-2026')?.id, 'h-test');
@@ -244,7 +251,7 @@ test('SQLite store persists profiles, readings, notes, alerts, and SOS across re
     assert.equal(store2.listFoodLogs('p-persist')[0].customMealLabel, 'Post-Walk Fruit Bowl');
     const loadedStaff = store2.getStaffById('staff-persist');
     assert.equal(loadedStaff?.name, 'Dr. Persist Updated');
-    assert.equal(loadedStaff?.email, 'persist.doc2@test.sa');
+    assert.equal(loadedStaff?.email, 'test-user-04@example.invalid');
     assert.equal(
       verifyPassword('UpdatedStaffPass2026!', loadedStaff!.passwordHash),
       true
@@ -266,7 +273,7 @@ test('cryptographic password hashing and HMAC token verification enforce integri
   const token = signAuthToken({
     sub: 'p-101',
     role: 'patient',
-    email: 'ahmed@patient.sa',
+    email: 'test-user-05@example.invalid',
   });
   const verified = verifyAuthToken(token);
   assert.ok(verified);
@@ -280,7 +287,7 @@ test('cryptographic password hashing and HMAC token verification enforce integri
   const expiredToken = signAuthToken({
     sub: 'p-101',
     role: 'patient',
-    email: 'ahmed@patient.sa',
+    email: 'test-user-05@example.invalid',
     exp: Math.floor(Date.now() / 1000) - 60,
   });
   assert.equal(verifyAuthToken(expiredToken), null);
@@ -295,11 +302,11 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
     type: 'hospital',
     country: 'SA',
     city: 'Riyadh',
-    contactEmail: 'h1@test.sa',
+    contactEmail: 'test-user-06@example.invalid',
   });
   store.saveProfile({
     id: 'p-1',
-    email: 'p1@test.sa',
+    email: 'test-user-07@example.invalid',
     role: 'patient',
     name: 'Patient 1',
     age: 50,
@@ -320,7 +327,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
   });
   store.createStaffAccount({
     id: 'staff-1',
-    email: 'doc@h1.sa',
+    email: 'test-user-08@example.invalid',
     passwordHash: hashPassword('TestStaff2026!'),
     name: 'Dr. Test',
     title: 'Physician',
@@ -345,7 +352,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
     let called = false;
     requirePatientOrLinkedDoctor(
       {
-        auth: { sub: 'p-2', role: 'patient', email: 'p2@test.sa', exp: 9999999999 },
+        auth: { sub: 'p-2', role: 'patient', email: 'test-user-09@example.invalid', exp: 9999999999 },
         params: { userId: 'p-1' },
       } as unknown as Request,
       res,
@@ -366,7 +373,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
           sub: 'staff-h2',
           role: 'physician',
           hospitalId: 'h2',
-          email: 'doc@h2.sa',
+          email: 'test-user-10@example.invalid',
           exp: 9999999999,
         },
         params: { userId: 'p-1' },
@@ -389,7 +396,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
           sub: 'staff-1',
           role: 'physician',
           hospitalId: 'h1',
-          email: 'doc@h1.sa',
+          email: 'test-user-08@example.invalid',
           exp: 9999999999,
         },
         params: { userId: 'p-1' },
@@ -409,7 +416,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
           sub: 'staff-1',
           role: 'physician',
           hospitalId: 'h1',
-          email: 'doc@h1.sa',
+          email: 'test-user-08@example.invalid',
           exp: 9999999999,
         },
         params: { userId: 'p-1' },
@@ -432,7 +439,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
           sub: 'staff-1',
           role: 'physician',
           hospitalId: 'h1',
-          email: 'doc@h1.sa',
+          email: 'test-user-08@example.invalid',
           exp: 9999999999,
         },
         params: { userId: 'p-1' },
@@ -455,7 +462,7 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
           sub: 'staff-1',
           role: 'physician',
           hospitalId: 'h1',
-          email: 'doc@h1.sa',
+          email: 'test-user-08@example.invalid',
           exp: 9999999999,
         },
         params: { hospitalId: 'h2' },
@@ -470,13 +477,12 @@ test('auth middleware blocks unauthenticated, cross-patient, cross-hospital, and
   }
 });
 
-test('phone normalization and honest notification delivery telemetry + SMS fallback', async () => {
-  assert.equal(normalizePhoneE164('0501234567'), '+966501234567');
-  assert.equal(normalizePhoneE164('+966 50 123 4567'), '+966501234567');
-  assert.equal(normalizePhoneE164('00966501234567'), '+966501234567');
-  assert.equal(normalizePhoneE164('whatsapp:+966 50-123-4567'), '+966501234567');
-  assert.equal(normalizePhoneE164('501234567'), '+966501234567');
-  assert.equal(normalizePhoneE164('+1 (415) 523-8886'), '+14155238886');
+test('WhatsApp falls back to Gmail email and never dispatches SMS', async () => {
+  assert.equal(normalizePhoneE164('+00000000000'), '+00000000000');
+  assert.equal(normalizePhoneE164('00966000000000'), '+966000000000');
+  assert.equal(normalizePhoneE164('whatsapp:+00000000000'), '+00000000000');
+  assert.equal(normalizePhoneE164('0500000000'), '+966500000000');
+  assert.equal(normalizePhoneE164('+1 (202) 555-0123'), '+12025550123');
 
   const alert = {
     id: 'al-test',
@@ -484,6 +490,7 @@ test('phone normalization and honest notification delivery telemetry + SMS fallb
     level: 'emergency' as const,
     type: 'emergency' as const,
     message: 'Urgent SOS test',
+    messageAr: 'يرجى التحقق من المريض فوراً.',
     channels: ['push' as const],
     hospitalNotified: false,
     familyNotified: false,
@@ -494,84 +501,234 @@ test('phone normalization and honest notification delivery telemetry + SMS fallb
       id: 'ec-1',
       name: 'Noura',
       relation: 'Wife',
-      phone: '0504128899',
-      whatsapp: '0504128899',
+      phone: '+12025550123',
+      whatsapp: '+12025550123',
+      email: 'noura@example.invalid',
       notifyOn: ['emergency' as const],
     },
   ];
-
-  const unconfigured = await notifyFamilyContacts(contacts, alert, {
-    whatsappEnabled: true,
-    smsEnabled: true,
-  });
-  assert.equal(unconfigured.length, 2);
-  assert.equal(unconfigured[0].channel, 'whatsapp');
-  assert.equal(unconfigured[0].status, 'unconfigured_simulated');
-  assert.equal(unconfigured[0].delivered, false);
-  assert.equal(unconfigured[0].phone, '+966504128899');
-  assert.ok(unconfigured[0].waMeLink?.startsWith('https://wa.me/966504128899?text='));
-  assert.equal(unconfigured[1].channel, 'sms');
-  assert.equal(unconfigured[1].status, 'unconfigured_simulated');
-  assert.equal(unconfigured[1].delivered, false);
 
   const origFetch = globalThis.fetch;
   const prevWaToken = env.whatsappCloudToken;
   const prevWaPhoneId = env.whatsappPhoneNumberId;
   const prevTwSid = env.twilioAccountSid;
   const prevTwToken = env.twilioAuthToken;
-  const prevTwSmsFrom = env.twilioSmsFrom;
+  const prevPublicApiBaseUrl = env.publicApiBaseUrl;
+  const prevWhatsAppTemplateName = env.whatsappTemplateName;
+  const prevWhatsAppTemplateLanguage = env.whatsappTemplateLanguage;
+  const prevWhatsAppTemplateIncludeAlert = env.whatsappTemplateIncludeAlert;
+  const prevGmailClientId = env.gmailClientId;
+  const prevGmailClientSecret = env.gmailClientSecret;
+  const prevGmailRefreshToken = env.gmailRefreshToken;
+  const prevGmailFromEmail = env.gmailFromEmail;
 
   try {
+    env.whatsappCloudToken = '';
+    env.whatsappPhoneNumberId = '';
+    env.twilioAccountSid = '';
+    env.twilioAuthToken = '';
+    env.whatsappTemplateName = '';
+    env.whatsappTemplateLanguage = 'en_US';
+    env.whatsappTemplateIncludeAlert = false;
+    env.gmailClientId = '';
+    env.gmailClientSecret = '';
+    env.gmailRefreshToken = '';
+    env.gmailFromEmail = '';
+
+    const unconfigured = await notifyFamilyContacts(contacts, alert, {
+      whatsappEnabled: true,
+      emailEnabled: true,
+    });
+    assert.equal(unconfigured.length, 2);
+    assert.equal(unconfigured[0].channel, 'whatsapp');
+    assert.equal(unconfigured[0].status, 'unconfigured_simulated');
+    assert.equal(unconfigured[0].delivered, false);
+    assert.equal(unconfigured[0].phone, '+12025550123');
+    assert.ok(unconfigured[0].waMeLink?.startsWith('https://wa.me/12025550123?text='));
+    assert.equal(unconfigured[1].channel, 'email');
+    assert.equal(unconfigured[1].status, 'unconfigured_simulated');
+    assert.equal(unconfigured[1].delivered, false);
+
     env.whatsappCloudToken = 'test-meta-token';
     env.whatsappPhoneNumberId = '123456789';
-    env.twilioAccountSid = 'AC_TEST';
-    env.twilioAuthToken = 'auth_test';
-    env.twilioSmsFrom = '+14155238886';
+    env.twilioAccountSid = '';
+    env.twilioAuthToken = '';
+    env.whatsappTemplateName = '';
+    env.whatsappTemplateLanguage = 'en_US';
+    env.whatsappTemplateIncludeAlert = false;
+    env.gmailClientId = '';
+    env.gmailClientSecret = '';
+    env.gmailRefreshToken = '';
+    env.gmailFromEmail = '';
 
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ messages: [{ id: 'wamid.test.001' }] }), {
+    let textPayload = '';
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      textPayload = String(init?.body ?? '');
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.test.001' }] }), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })) as typeof fetch;
-
-    const waSuccess = await notifyFamilyContacts(contacts, alert, {
-      whatsappEnabled: true,
-      smsEnabled: true,
-    });
-    assert.equal(waSuccess.length, 1);
-    assert.equal(waSuccess[0].status, 'sent');
-    assert.equal(waSuccess[0].delivered, true);
-    assert.equal(waSuccess[0].providerId, 'wamid.test.001');
-
-    let callCount = 0;
-    globalThis.fetch = (async () => {
-      callCount++;
-      if (callCount === 1) {
-        return new Response(
-          JSON.stringify({
-            error: { code: 131047, message: 'Re-engagement message outside 24 hour window' },
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      return new Response(JSON.stringify({ sid: 'SM_TEST_999' }), {
-        status: 201,
         headers: { 'Content-Type': 'application/json' },
       });
     }) as typeof fetch;
 
-    const waFailThenSms = await notifyFamilyContacts(contacts, alert, {
+    const waSuccess = await notifyFamilyContacts(contacts, alert, {
       whatsappEnabled: true,
-      smsEnabled: true,
+      emailEnabled: true,
     });
-    assert.equal(waFailThenSms.length, 2);
-    assert.equal(waFailThenSms[0].status, 'failed');
-    assert.equal(waFailThenSms[0].delivered, false);
-    assert.match(waFailThenSms[0].error || '', /template/i);
-    assert.equal(waFailThenSms[1].channel, 'sms');
-    assert.equal(waFailThenSms[1].status, 'sent');
-    assert.equal(waFailThenSms[1].delivered, true);
-    assert.equal(waFailThenSms[1].providerId, 'SM_TEST_999');
+    assert.equal(waSuccess.length, 1);
+    assert.equal(waSuccess[0].status, 'accepted');
+    assert.equal(waSuccess[0].delivered, false);
+    assert.equal(waSuccess[0].providerId, 'wamid.test.001');
+    assert.match(waSuccess[0].error || '', /delivery receipts are not configured/i);
+    assert.deepEqual(JSON.parse(textPayload), {
+      messaging_product: 'whatsapp',
+      to: '12025550123',
+      type: 'text',
+      text: {
+        body: [
+          '🫀 تنبيه DHT (طارئ):',
+          'يرجى التحقق من المريض فوراً.',
+          '',
+          'English:',
+          '🫀 DHT Alert (EMERGENCY): Urgent SOS test',
+        ].join('\n'),
+      },
+    });
+
+    await notifyFamilyContacts([{ ...contacts[0] }], { ...alert, messageAr: undefined }, {
+      whatsappEnabled: true,
+      emailEnabled: false,
+    });
+    const fallbackText = JSON.parse(textPayload).text.body as string;
+    assert.match(fallbackText, /يرجى مراجعة تفاصيل التنبيه باللغة الإنجليزية أدناه\./);
+    assert.ok(fallbackText.indexOf('تنبيه DHT') < fallbackText.indexOf('English:'));
+
+    let metaPayload = '';
+    let metaUrl = '';
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      metaUrl = String(url);
+      metaPayload = String(init?.body ?? '');
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.template.001' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+    env.whatsappTemplateName = 'hello_world';
+    env.whatsappTemplateLanguage = 'en_US';
+    env.whatsappTemplateIncludeAlert = false;
+    const templateTest = await sendWhatsAppMessage('+12025550123', 'SOS test');
+    assert.equal(templateTest.status, 'accepted');
+    assert.equal(
+      metaUrl,
+      'https://graph.facebook.com/v25.0/123456789/messages'
+    );
+    assert.deepEqual(JSON.parse(metaPayload), {
+      messaging_product: 'whatsapp',
+      to: '12025550123',
+      type: 'template',
+      template: { name: 'hello_world', language: { code: 'en_US' } },
+    });
+
+    env.whatsappTemplateName = 'dht_emergency_alert';
+    env.whatsappTemplateIncludeAlert = true;
+    await sendWhatsAppMessage('+12025550123', 'Urgent SOS test');
+    const alertTemplatePayload = JSON.parse(metaPayload) as {
+      template: { components: { parameters: { text: string }[] }[] };
+    };
+    assert.equal(
+      alertTemplatePayload.template.components[0]?.parameters[0]?.text,
+      'Urgent SOS test'
+    );
+
+    let callCount = 0;
+    let gmailRequestBody = '';
+    let gmailRequestUrl = '';
+    const gmailAuthorizationHeaders: string[] = [];
+    env.twilioAccountSid = 'AC_TEST';
+    env.twilioAuthToken = 'auth_test';
+    env.whatsappCloudToken = '';
+    env.whatsappPhoneNumberId = '';
+    env.whatsappTemplateName = '';
+    env.whatsappTemplateIncludeAlert = false;
+    env.gmailClientId = 'client-id';
+    env.gmailClientSecret = 'client-secret';
+    env.gmailRefreshToken = 'refresh-token';
+    env.gmailFromEmail = 'alerts@example.com';
+    env.publicApiBaseUrl = 'https://api.example.invalid/';
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      callCount++;
+      if (String(url).includes('/messages/send')) {
+        gmailRequestUrl = String(url);
+        gmailAuthorizationHeaders.push(
+          new Headers(init?.headers).get('Authorization') || ''
+        );
+      }
+      if (callCount === 1) {
+        return new Response(
+          JSON.stringify({ message: 'WhatsApp template required' }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (callCount === 2) {
+        return new Response(JSON.stringify({ access_token: 'access-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (callCount === 3) {
+        return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (callCount === 4) {
+        return new Response(
+          JSON.stringify({ access_token: 'refreshed-access-token', expires_in: 3600 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      gmailRequestBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ id: 'gmail-message-123' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const waFailThenEmail = await notifyFamilyContacts(contacts, alert, {
+      whatsappEnabled: true,
+      emailEnabled: true,
+    });
+    assert.equal(waFailThenEmail.length, 2);
+    assert.equal(waFailThenEmail[0].status, 'failed');
+    assert.equal(waFailThenEmail[0].delivered, false);
+    assert.match(waFailThenEmail[0].error || '', /template/i);
+    assert.equal(waFailThenEmail[1].channel, 'email');
+    assert.equal(waFailThenEmail[1].status, 'accepted');
+    assert.equal(waFailThenEmail[1].delivered, false);
+    assert.equal(waFailThenEmail[1].providerId, 'gmail-message-123');
+    assert.equal(callCount, 5);
+    assert.deepEqual(gmailAuthorizationHeaders, [
+      'Bearer access-token',
+      'Bearer refreshed-access-token',
+    ]);
+    assert.equal(waFailThenEmail[1].email, 'noura@example.invalid');
+    assert.equal(
+      gmailRequestUrl,
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
+    );
+    const gmailRaw = JSON.parse(gmailRequestBody).raw as string;
+    const decodedMessage = Buffer.from(gmailRaw, 'base64url').toString('utf8');
+    assert.match(decodedMessage, /To: noura@example\.invalid/);
+    const encodedSubject = decodedMessage.match(/Subject: =\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/)?.[1];
+    assert.ok(encodedSubject);
+    assert.equal(
+      Buffer.from(encodedSubject, 'base64').toString('utf8'),
+      'تنبيه صحي من DHT | DHT Health Alert'
+    );
+    const encodedBody = (decodedMessage.split('\r\n\r\n').at(1) || '').replace(/\r\n/g, '');
+    const decodedBody = Buffer.from(encodedBody, 'base64').toString('utf8');
+    assert.ok(decodedBody.indexOf('تنبيه DHT') < decodedBody.indexOf('English:'));
+    assert.ok(decodedBody.indexOf('English:') < decodedBody.indexOf('Urgent SOS test'));
+    assert.match(decodedBody, /يرجى التحقق من المريض فوراً/);
 
     const invalidRes = await sendWhatsAppMessage('12', 'hello');
     assert.equal(invalidRes.status, 'failed');
@@ -582,7 +739,142 @@ test('phone normalization and honest notification delivery telemetry + SMS fallb
     env.whatsappPhoneNumberId = prevWaPhoneId;
     env.twilioAccountSid = prevTwSid;
     env.twilioAuthToken = prevTwToken;
-    env.twilioSmsFrom = prevTwSmsFrom;
+    env.publicApiBaseUrl = prevPublicApiBaseUrl;
+    env.whatsappTemplateName = prevWhatsAppTemplateName;
+    env.whatsappTemplateLanguage = prevWhatsAppTemplateLanguage;
+    env.whatsappTemplateIncludeAlert = prevWhatsAppTemplateIncludeAlert;
+    env.gmailClientId = prevGmailClientId;
+    env.gmailClientSecret = prevGmailClientSecret;
+    env.gmailRefreshToken = prevGmailRefreshToken;
+    env.gmailFromEmail = prevGmailFromEmail;
+  }
+});
+
+test('legacy feature settings disable SMS and enable email fallback during SQLite migration', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dht-email-feature-migration-'));
+  const dbFile = path.join(tempDir, 'legacy-features.db');
+  const legacyDb = new DatabaseSync(dbFile);
+  legacyDb.exec(`
+    CREATE TABLE feature_toggles (
+      user_id TEXT PRIMARY KEY,
+      health_connect_sync INTEGER NOT NULL,
+      ai_predictions INTEGER NOT NULL,
+      hospital_sharing INTEGER NOT NULL,
+      emergency_checkin INTEGER NOT NULL,
+      family_alerts_whatsapp INTEGER NOT NULL,
+      family_alerts_sms INTEGER NOT NULL,
+      hospital_alerts_whatsapp INTEGER NOT NULL,
+      daily_reminders INTEGER NOT NULL,
+      sleep_tracking INTEGER NOT NULL,
+      nutrition_tracking INTEGER NOT NULL,
+      ramadan_mode INTEGER NOT NULL,
+      gemini_chat INTEGER NOT NULL
+    );
+    INSERT INTO feature_toggles VALUES ('legacy-user', 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1);
+  `);
+  legacyDb.close();
+
+  const migratedStore = new SqliteStore(dbFile);
+  assert.equal(migratedStore.getFeatureToggles('legacy-user')?.familyAlertsEmail, true);
+  migratedStore.close();
+
+  const migratedDb = new DatabaseSync(dbFile);
+  const row = migratedDb
+    .prepare('SELECT family_alerts_sms, family_alerts_email FROM feature_toggles WHERE user_id = ?')
+    .get('legacy-user') as { family_alerts_sms: number; family_alerts_email: number };
+  assert.equal(row.family_alerts_sms, 0);
+  assert.equal(row.family_alerts_email, 1);
+  migratedDb.close();
+});
+
+test('Twilio status callbacks require signatures, persist delivery, and do not regress terminal status', async () => {
+  const previousPublicApiBaseUrl = env.publicApiBaseUrl;
+  const previousTwilioAuthToken = env.twilioAuthToken;
+  const store = new SqliteStore(':memory:');
+  setStore(store);
+
+  try {
+    env.publicApiBaseUrl = 'https://api.example.invalid/';
+    env.twilioAuthToken = 'test-callback-auth-token';
+
+    const alert = {
+      id: 'alert-callback',
+      userId: 'patient-callback',
+      level: 'emergency' as const,
+      type: 'emergency' as const,
+      message: 'Callback delivery test',
+      channels: ['push' as const],
+      hospitalNotified: false,
+      familyNotified: false,
+      createdAt: new Date().toISOString(),
+    };
+    store.addAlert(alert);
+    store.saveNotificationDelivery({
+      providerId: 'SM_TEST_CALLBACK',
+      userId: alert.userId,
+      alertId: alert.id,
+      contactId: 'contact-callback',
+      channel: 'sms',
+      status: 'queued',
+      familyContact: true,
+    });
+
+    const { app } = createApiApp({ enableScheduler: false });
+    const callbackUrl = 'https://api.example.invalid/api/notifications/twilio/status';
+    const makeRequest = async (
+      status: string,
+      signatureOverride?: string,
+      providerId = 'SM_TEST_CALLBACK'
+    ) => {
+      const parameters = { MessageSid: providerId, MessageStatus: status };
+      const signedPayload =
+        callbackUrl +
+        Object.keys(parameters)
+          .sort()
+          .map((key) => key + parameters[key as keyof typeof parameters])
+          .join('');
+      const signature =
+        signatureOverride ??
+        createHmac('sha1', env.twilioAuthToken).update(signedPayload).digest('base64');
+      return injectRequest(app, {
+        method: 'POST',
+        url: '/api/notifications/twilio/status',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Twilio-Signature': signature,
+        },
+        body: new URLSearchParams(parameters).toString(),
+      });
+    };
+
+    const raceAlert = { ...alert, id: 'alert-callback-race' };
+    assert.equal((await makeRequest('delivered', undefined, 'SM_TEST_RACE')).status, 204);
+    store.saveNotificationDelivery({
+      providerId: 'SM_TEST_RACE',
+      userId: raceAlert.userId,
+      alertId: raceAlert.id,
+      contactId: 'contact-callback',
+      channel: 'sms',
+      status: 'queued',
+      familyContact: true,
+    });
+    store.addAlert(raceAlert);
+    assert.equal(store.getAlertById(raceAlert.id)?.familyNotified, true);
+
+    assert.equal((await makeRequest('delivered', 'invalid-signature')).status, 403);
+    assert.equal((await makeRequest('pending')).status, 400);
+    assert.equal((await makeRequest('delivered')).status, 204);
+    assert.equal(store.getAlertById(alert.id)?.familyNotified, true);
+    assert.equal(store.getAlertById(alert.id)?.familyNotifiedBy, 'Twilio delivery receipt');
+    assert.equal((await makeRequest('sent')).status, 204);
+    assert.equal(
+      store.listNotificationDeliveryStatuses(alert.userId)[0]?.status,
+      'delivered'
+    );
+  } finally {
+    env.publicApiBaseUrl = previousPublicApiBaseUrl;
+    env.twilioAuthToken = previousTwilioAuthToken;
+    setStore(new SqliteStore(':memory:'));
   }
 });
 
@@ -591,7 +883,7 @@ test('sleep-aware emergency check-in respects timezoneOffsetMinutes, pauses duri
 
   db.profiles.set('u1', {
     id: 'u1',
-    email: 'patient@example.com',
+    email: 'test-user-11@example.invalid',
     role: 'patient',
     name: 'Tariq',
     age: 58,
@@ -604,8 +896,8 @@ test('sleep-aware emergency check-in respects timezoneOffsetMinutes, pauses duri
         id: 'c1',
         name: 'Sara',
         relation: 'Daughter',
-        phone: '+966500000000',
-        whatsapp: '+966500000000',
+        phone: '+00000000000',
+        whatsapp: '+00000000000',
         notifyOn: ['emergency', 'critical'],
       },
     ],
@@ -620,8 +912,8 @@ test('sleep-aware emergency check-in respects timezoneOffsetMinutes, pauses duri
     type: 'hospital',
     country: 'SA',
     city: 'Riyadh',
-    contactEmail: 'care@clinic.example',
-    contactWhatsapp: '+966511111111',
+    contactEmail: 'test-user-12@example.invalid',
+    contactWhatsapp: '+00000000000',
   });
   db.hospitalLinks.push({
     hospitalId: 'h1',
@@ -739,17 +1031,194 @@ test('seedDemoHospitalDataIfEmpty populates h1, 4 staff, 6 patients (p-101..p-10
     assert.ok(store.getAlertById(alertId), `Missing seeded alert ${alertId}`);
   }
 
-  const ahmed = store.getProfileByEmail('ahmed.mansoor@patient.sa');
+  const ahmed = store.getProfileByEmail('patient1@example.invalid');
   assert.ok(ahmed?.passwordHash);
   assert.equal(verifyPassword('Patient2026!', ahmed.passwordHash), true);
 
-  const testPatient = store.getProfileByEmail('patient@dht.sa');
+  const testPatient = store.getProfileByEmail('patient2@example.invalid');
   assert.ok(testPatient?.passwordHash);
   assert.equal(verifyPassword('Patient2026!', testPatient.passwordHash), true);
 
-  const nadia = store.getStaffByEmail('dr.nadia@kingfaisal-health.org');
+  const nadia = store.getStaffByEmail('physician1@example.invalid');
   assert.ok(nadia);
   assert.equal(verifyPassword('DhtHospital2026!', nadia.passwordHash), true);
+});
+
+test('only super admins can read and update the hospital WhatsApp recipient number', async () => {
+  resetDb();
+  seedDemoHospitalDataIfEmpty();
+  const store = getStore();
+  const superAdmin = store
+    .listStaffAccountsForHospital('h1')
+    .find((staff) => staff.role === 'super_admin');
+  const hospitalAdmin = store
+    .listStaffAccountsForHospital('h1')
+    .find((staff) => staff.role === 'hospital_admin');
+  assert.ok(superAdmin);
+  assert.ok(hospitalAdmin);
+
+  const makeToken = (staff: typeof superAdmin) =>
+    signAuthToken({
+      sub: staff!.id,
+      role: staff!.role,
+      hospitalId: staff!.hospitalId,
+      email: staff!.email,
+    });
+  const superAdminToken = makeToken(superAdmin);
+  const hospitalAdminToken = makeToken(hospitalAdmin);
+  const { app, httpServer } = createApiApp({ enableScheduler: false });
+
+  try {
+    const initial = await injectRequest(app, {
+      method: 'GET',
+      url: '/api/hospitals/h1/settings/whatsapp',
+      headers: { Authorization: `Bearer ${superAdminToken}` },
+    });
+    assert.equal(initial.status, 200);
+
+    const forbidden = await injectRequest(app, {
+      method: 'PATCH',
+      url: '/api/hospitals/h1/settings/whatsapp',
+      headers: { Authorization: `Bearer ${hospitalAdminToken}` },
+      body: { contactWhatsapp: '+201006256069' },
+    });
+    assert.equal(forbidden.status, 403);
+
+    const updated = await injectRequest(app, {
+      method: 'PATCH',
+      url: '/api/hospitals/h1/settings/whatsapp',
+      headers: { Authorization: `Bearer ${superAdminToken}` },
+      body: { contactWhatsapp: '+201006256069' },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal((updated.json() as { contactWhatsapp: string }).contactWhatsapp, '+201006256069');
+    assert.equal(store.getHospital('h1')?.contactWhatsapp, '+201006256069');
+
+    const invalid = await injectRequest(app, {
+      method: 'PATCH',
+      url: '/api/hospitals/h1/settings/whatsapp',
+      headers: { Authorization: `Bearer ${superAdminToken}` },
+      body: { contactWhatsapp: '+00000000000' },
+    });
+    assert.equal(invalid.status, 400);
+
+    const cleared = await injectRequest(app, {
+      method: 'PATCH',
+      url: '/api/hospitals/h1/settings/whatsapp',
+      headers: { Authorization: `Bearer ${superAdminToken}` },
+      body: { contactWhatsapp: '' },
+    });
+    assert.equal(cleared.status, 200);
+    assert.equal(store.getHospital('h1')?.contactWhatsapp, undefined);
+  } finally {
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    resetDb();
+  }
+});
+
+test('patients can register and remove only their own Android push devices', async () => {
+  resetDb();
+  seedDemoHospitalDataIfEmpty();
+  const token = signAuthToken({
+    sub: 'p-101',
+    role: 'patient',
+    email: 'test-user-05@example.invalid',
+  });
+  const { app, httpServer } = createApiApp({ enableScheduler: false });
+  const deviceToken = 'fcm-device-token-for-patient-101-123456789';
+
+  try {
+    const forbidden = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/users/p-102/push-devices',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { token: deviceToken, platform: 'android' },
+    });
+    assert.equal(forbidden.status, 403);
+
+    const registered = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/users/p-101/push-devices',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { token: deviceToken, platform: 'android' },
+    });
+    assert.equal(registered.status, 204);
+    assert.equal(getStore().listPushDevices('p-101')[0]?.token, deviceToken);
+
+    const removed = await injectRequest(app, {
+      method: 'DELETE',
+      url: '/api/users/p-101/push-devices',
+      headers: { Authorization: `Bearer ${token}` },
+      body: { token: deviceToken },
+    });
+    assert.equal(removed.status, 204);
+    assert.deepEqual(getStore().listPushDevices('p-101'), []);
+  } finally {
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+    resetDb();
+  }
+});
+
+test('FCM notification payloads are localized and do not expose care-message content', () => {
+  resetDb();
+  seedDemoHospitalDataIfEmpty();
+  const profile = getStore().getProfile('p-101');
+  assert.ok(profile);
+  const arabicProfile = { ...profile, language: 'ar' as const };
+  const message = buildPushMessage(
+    {
+      kind: 'care_message',
+      userId: 'p-101',
+      hospitalId: 'h1',
+      messageId: 'msg-1',
+    },
+    'fcm-device-token',
+    arabicProfile
+  );
+  assert.equal(message.notification?.title, 'رسالة جديدة من فريق الرعاية');
+  assert.equal(message.data?.kind, 'care_message');
+  assert.equal(message.data?.hospitalId, 'h1');
+  assert.equal(JSON.stringify(message).includes('content'), false);
+});
+
+test('patient demo login uses the seeded patient ID when its email is anonymized', async () => {
+  resetDb();
+  seedDemoHospitalDataIfEmpty();
+  const store = getStore();
+  const profile = store.getProfile('p-101');
+  assert.ok(profile);
+  store.saveProfile({ ...profile, email: 'anonymous+demo@example.invalid' });
+  const { app, httpServer } = createApiApp({ enableScheduler: false });
+  const previousDemoAuth = env.enableDemoAuth;
+
+  try {
+    env.enableDemoAuth = true;
+    const login = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/auth/patient/demo-login',
+      body: {},
+    });
+    assert.equal(login.status, 200);
+    const response = login.json() as {
+      profile: { id: string; email: string };
+      token: string;
+    };
+    assert.equal(response.profile.id, 'p-101');
+    assert.equal(response.profile.email, 'anonymous+demo@example.invalid');
+    assert.equal(verifyAuthToken(response.token)?.sub, 'p-101');
+
+    env.enableDemoAuth = false;
+    const disabled = await injectRequest(app, {
+      method: 'POST',
+      url: '/api/auth/patient/demo-login',
+      body: {},
+    });
+    assert.equal(disabled.status, 403);
+  } finally {
+    env.enableDemoAuth = previousDemoAuth;
+    httpServer.close();
+    resetDb();
+  }
 });
 
 test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI proxy, SOS, check-ins, and alerts', async () => {
@@ -785,7 +1254,7 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
     const demoLoginRes = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/staff/demo-login',
-      body: { email: 'dr.nadia@kingfaisal-health.org' },
+      body: { email: 'physician1@example.invalid' },
     });
     assert.equal(demoLoginRes.status, 200);
     const { token: staffToken } = demoLoginRes.json() as { token: string };
@@ -805,10 +1274,10 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'inproc@patient.sa',
+        email: 'test-user-14@example.invalid',
         password: 'MyPassword2026!',
         name: 'Kareem Al-Harthi',
-        phone: '0501234567',
+        phone: '+00000000001',
         pairCode: 'KFSH-2026',
         conditions: ['hypertension'],
       },
@@ -818,18 +1287,18 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
       profile: { id: string; phone: string };
       token: string;
     };
-    assert.equal(profile.phone, '+966501234567');
+    assert.equal(profile.phone, '+00000000001');
 
     // Add & delete contact
     const addContact = await injectRequest(app, {
       method: 'POST',
       url: `/api/auth/profile/${profile.id}/contacts`,
       headers: { Authorization: `Bearer ${patientToken}` },
-      body: { name: 'Aisha', relation: 'Wife', phone: '0557778888' },
+      body: { name: 'Aisha', relation: 'Wife', phone: '+00000000000' },
     });
     assert.equal(addContact.status, 201);
     const addedContact = addContact.json() as { contact: { id: string; phone: string } };
-    assert.equal(addedContact.contact.phone, '+966557778888');
+    assert.equal(addedContact.contact.phone, '+00000000000');
 
     // Invalid intervalHours rejected; unknown keys stripped cleanly
     const badCheckinCfg = await injectRequest(app, {
@@ -915,9 +1384,16 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
       body: { latitude: 24.7136, longitude: 46.6753, note: 'Chest tightness' },
     });
     assert.equal(sosRes.status, 201);
-    const sosBody = sosRes.json() as { wsRecipientsCount: number; deliveries: unknown[] };
+    const sosBody = sosRes.json() as {
+      wsRecipientsCount: number;
+      deliveries: unknown[];
+      alert: { messageAr: string; message: string };
+    };
     assert.equal(sosBody.wsRecipientsCount, 0);
     assert.ok(sosBody.deliveries.length >= 1);
+    assert.match(sosBody.alert.messageAr, /تم تفعيل نداء الطوارئ/);
+    assert.match(sosBody.alert.messageAr, /ملاحظة: Chest tightness/);
+    assert.match(sosBody.alert.message, /Note: Chest tightness/);
 
     // Hospital list patients returns timeline + notes; ping-family returns deliveries
     const listRes = await injectRequest(app, {
@@ -948,7 +1424,7 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
       sub: 'staff-other',
       role: 'physician',
       hospitalId: 'h2',
-      email: 'doc@h2.sa',
+      email: 'test-user-10@example.invalid',
     });
     const ackCross = await injectRequest(app, {
       method: 'POST',
@@ -998,10 +1474,10 @@ test('HTTP loopback socket integration: auth, Health Connect, SOS dispatch, inta
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'layla.hc@patient.sa',
+        email: 'test-user-15@example.invalid',
         password: 'LaylaPassword2026!',
         name: 'Layla Al-Malki',
-        phone: '0509988776',
+        phone: '+00000000002',
         age: 45,
         weight: 68,
         height: 165,
@@ -1015,7 +1491,47 @@ test('HTTP loopback socket integration: auth, Health Connect, SOS dispatch, inta
       token: string;
     };
 
-    const syncRes = await fetch(
+    const refreshedAuthRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${regJson.token}` },
+    });
+    assert.equal(refreshedAuthRes.status, 200);
+    const refreshedAuth = (await refreshedAuthRes.json()) as { token: string };
+    assert.ok(refreshedAuth.token);
+
+    const healthConnectPayload = {
+      detectedNutritionApp: 'MyFitnessPal',
+      readings: [
+        {
+          sourceRecordId: 'bp-record-1',
+          bpSystolic: 118,
+          bpDiastolic: 76,
+          restingBpm: 68,
+          steps: 6500,
+        },
+      ],
+      sleepSessions: [
+        {
+          sourceRecordId: 'sleep-record-1',
+          startTime: '2026-11-30T23:00:00Z',
+          endTime: '2026-12-01T06:45:00Z',
+          durationMinutes: 465,
+          efficiencyPercent: 90,
+        },
+      ],
+      foodLogs: [
+        {
+          sourceRecordId: 'food-record-1',
+          mealType: 'breakfast',
+          totalCalories: 350,
+          totalCarbs: 40,
+          totalSodium: 300,
+          totalSugar: 6,
+          totalSaturatedFat: 4,
+        },
+      ],
+    };
+    const syncRequest = () => fetch(
       `${baseUrl}/api/health-data/${regJson.profile.id}/sync-health-connect`,
       {
         method: 'POST',
@@ -1023,30 +1539,10 @@ test('HTTP loopback socket integration: auth, Health Connect, SOS dispatch, inta
           'Content-Type': 'application/json',
           Authorization: `Bearer ${regJson.token}`,
         },
-        body: JSON.stringify({
-          detectedNutritionApp: 'MyFitnessPal',
-          readings: [{ bpSystolic: 118, bpDiastolic: 76, restingBpm: 68, steps: 6500 }],
-          sleepSessions: [
-            {
-              startTime: '2026-11-30T23:00:00Z',
-              endTime: '2026-12-01T06:45:00Z',
-              durationMinutes: 465,
-              efficiencyPercent: 90,
-            },
-          ],
-          foodLogs: [
-            {
-              mealType: 'breakfast',
-              totalCalories: 350,
-              totalCarbs: 40,
-              totalSodium: 300,
-              totalSugar: 6,
-              totalSaturatedFat: 4,
-            },
-          ],
-        }),
+        body: JSON.stringify(healthConnectPayload),
       }
     );
+    const syncRes = await syncRequest();
     assert.equal(syncRes.status, 200);
     const syncBody = (await syncRes.json()) as {
       hasExternalNutritionApp: boolean;
@@ -1055,11 +1551,33 @@ test('HTTP loopback socket integration: auth, Health Connect, SOS dispatch, inta
     assert.equal(syncBody.hasExternalNutritionApp, true);
     assert.equal(syncBody.externalNutritionAppName, 'MyFitnessPal');
 
+    const repeatedSyncRes = await syncRequest();
+    assert.equal(repeatedSyncRes.status, 200);
+    const overviewRes = await fetch(
+      `${baseUrl}/api/health-data/${regJson.profile.id}/overview`,
+      { headers: { Authorization: `Bearer ${regJson.token}` } }
+    );
+    assert.equal(overviewRes.status, 200);
+    const overview = (await overviewRes.json()) as {
+      readings: { id: string }[];
+      sleepSessions: { id: string }[];
+      foodLogs: { id: string }[];
+    };
+    assert.deepEqual(overview.readings.map((reading) => reading.id), [
+      `health-connect:${regJson.profile.id}:bp-record-1`,
+    ]);
+    assert.deepEqual(overview.sleepSessions.map((session) => session.id), [
+      `health-connect:${regJson.profile.id}:sleep-record-1`,
+    ]);
+    assert.deepEqual(overview.foodLogs.map((log) => log.id), [
+      `health-connect:${regJson.profile.id}:food-record-1`,
+    ]);
+
     const loginRes = await fetch(`${baseUrl}/api/auth/staff/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'dr.nadia@kingfaisal-health.org',
+        email: 'physician1@example.invalid',
         password: 'DhtHospital2026!',
       }),
     });
@@ -1102,7 +1620,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'POST',
       url: '/api/auth/staff/login',
       body: {
-        email: 'dr.nadia@kingfaisal-health.org',
+        email: 'physician1@example.invalid',
         password: 'DhtHospital2026!',
       },
     });
@@ -1117,7 +1635,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     assert.equal(staffMeRes.status, 200);
     assert.equal(
       (staffMeRes.json() as { staff: { email: string } }).staff.email,
-      'dr.nadia@kingfaisal-health.org'
+      'physician1@example.invalid'
     );
 
     // Email conflict -> 409
@@ -1125,7 +1643,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'PATCH',
       url: '/api/auth/staff/me',
       headers: { Authorization: `Bearer ${initialStaffToken}` },
-      body: { email: 'dr.tariq@kingfaisal-health.org' },
+      body: { email: 'physician2@example.invalid' },
     });
     assert.equal(staffConflictRes.status, 409);
 
@@ -1141,7 +1659,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
         name: '  Dr. Nadia Al-Kareem  ',
         title: 'Senior Chief Cardiologist',
         department: 'Preventive Cardiology',
-        email: '  DR.NADIA.UPDATED@KingFaisal-Health.org ',
+        email: '  test-user-16@example.invalid ',
       },
     });
     assert.equal(staffPatchRes.status, 200);
@@ -1163,7 +1681,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     assert.equal(staffPatchBody.staff.name, 'Dr. Nadia Al-Kareem');
     assert.equal(staffPatchBody.staff.title, 'Senior Chief Cardiologist');
     assert.equal(staffPatchBody.staff.department, 'Preventive Cardiology');
-    assert.equal(staffPatchBody.staff.email, 'dr.nadia.updated@kingfaisal-health.org');
+    assert.equal(staffPatchBody.staff.email, 'test-user-16@example.invalid');
     assert.ok(staffPatchBody.token);
 
     // Refreshed token accepted by /api/auth/staff/me
@@ -1175,7 +1693,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     assert.equal(staffMeRefreshed.status, 200);
     assert.equal(
       (staffMeRefreshed.json() as { staff: { email: string } }).staff.email,
-      'dr.nadia.updated@kingfaisal-health.org'
+      'test-user-16@example.invalid'
     );
 
     // Staff password change: wrong current password -> 401
@@ -1201,7 +1719,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'POST',
       url: '/api/auth/staff/login',
       body: {
-        email: 'dr.nadia.updated@kingfaisal-health.org',
+        email: 'test-user-16@example.invalid',
         password: 'DhtHospital2026!',
       },
     });
@@ -1211,7 +1729,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'POST',
       url: '/api/auth/staff/login',
       body: {
-        email: 'dr.nadia.updated@kingfaisal-health.org',
+        email: 'test-user-16@example.invalid',
         password: 'NewStaffPass2026!',
       },
     });
@@ -1223,10 +1741,10 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'omar.selfedit@patient.sa',
+        email: 'test-user-18@example.invalid',
         password: 'OmarInitial2026!',
         name: 'Omar Al-Zahrani',
-        phone: '0504445566',
+        phone: '+00000000003',
         gender: 'male',
         bloodType: 'O+',
         city: 'Jeddah',
@@ -1292,7 +1810,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       body: {
         id: 'evil-id',
         role: 'hospital_admin',
-        email: 'hijack@evil.sa',
+        email: 'test-user-19@example.invalid',
         mrn: 'MRN-FAKE',
         age: 43,
         weight: 79.5,
@@ -1326,14 +1844,14 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     ).profile;
     assert.equal(selfPatched.id, regBody.profile.id);
     assert.equal(selfPatched.role, 'patient');
-    assert.equal(selfPatched.email, 'omar.selfedit@patient.sa');
+    assert.equal(selfPatched.email, 'test-user-18@example.invalid');
     assert.equal(selfPatched.mrn, regBody.profile.mrn);
     assert.equal(selfPatched.age, 43);
     assert.equal(selfPatched.weight, 79.5);
     assert.equal(selfPatched.height, 177);
     assert.equal(selfPatched.city, 'Riyadh');
     assert.equal(selfPatched.bloodType, 'A+');
-    assert.equal(selfPatched.phone, '+966504445566');
+    assert.equal(selfPatched.phone, '+00000000003');
     assert.equal(selfPatched.whatsapp, undefined);
     assert.equal(selfPatched.diabetesType, undefined);
     assert.deepEqual(selfPatched.allergies, ['Penicillin', 'Shellfish']);
@@ -1342,7 +1860,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     const loginAfterEdit = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/login',
-      body: { email: 'omar.selfedit@patient.sa', password: 'OmarInitial2026!' },
+      body: { email: 'test-user-18@example.invalid', password: 'OmarInitial2026!' },
     });
     assert.equal(loginAfterEdit.status, 200);
 
@@ -1368,7 +1886,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     const patientNewLogin = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/login',
-      body: { email: 'omar.selfedit@patient.sa', password: 'OmarNewPass2026!' },
+      body: { email: 'test-user-18@example.invalid', password: 'OmarNewPass2026!' },
     });
     assert.equal(patientNewLogin.status, 200);
     assert.equal(
@@ -1385,7 +1903,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'unlinked@patient.sa',
+        email: 'test-user-20@example.invalid',
         password: 'UnlinkedPass2026!',
         name: 'Unlinked Patient',
         age: 50,
@@ -1410,7 +1928,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
       sub: 'staff-h2',
       role: 'physician',
       hospitalId: 'h2',
-      email: 'doc@h2.sa',
+      email: 'test-user-10@example.invalid',
     });
     const editCrossHospitalRes = await injectRequest(app, {
       method: 'PATCH',
@@ -1441,7 +1959,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
         insuranceProvider: 'Bupa Arabia',
         conditions: ['diabetes', 'hypertension'],
         ramadanMode: true,
-        email: 'cannot-change@evil.sa',
+        email: 'test-user-21@example.invalid',
       },
     });
     assert.equal(clinicEditRes.status, 200);
@@ -1452,7 +1970,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     assert.equal(clinicEditBody.patient.name, 'Omar Al-Zahrani (Updated)');
     assert.equal(clinicEditBody.patient.weight, 77);
     assert.equal(clinicEditBody.patient.ramadanMode, true);
-    assert.equal(clinicEditBody.profile.email, 'omar.selfedit@patient.sa');
+    assert.equal(clinicEditBody.profile.email, 'test-user-18@example.invalid');
     assert.equal(clinicEditBody.profile.city, 'Dammam');
     assert.equal(clinicEditBody.profile.insuranceProvider, 'Bupa Arabia');
     assert.deepEqual(clinicEditBody.profile.conditions, ['diabetes', 'hypertension']);
@@ -1467,7 +1985,7 @@ test('staff profile/password management, patient self-edit/password, hospital pa
     const patientLoginAfterHospitalEdit = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/login',
-      body: { email: 'omar.selfedit@patient.sa', password: 'OmarNewPass2026!' },
+      body: { email: 'test-user-18@example.invalid', password: 'OmarNewPass2026!' },
     });
     assert.equal(patientLoginAfterHospitalEdit.status, 200);
 
@@ -1697,7 +2215,7 @@ test('Arabic clinical reports, Hospital Clinician AI Chat (global & patient), da
       method: 'POST',
       url: '/api/auth/staff/login',
       body: {
-        email: 'dr.nadia@kingfaisal-health.org',
+        email: 'physician1@example.invalid',
         password: 'DhtHospital2026!',
       },
     });
@@ -1708,7 +2226,7 @@ test('Arabic clinical reports, Hospital Clinician AI Chat (global & patient), da
       method: 'POST',
       url: '/api/auth/patient/login',
       body: {
-        email: 'ahmed.mansoor@patient.sa',
+        email: 'patient1@example.invalid',
         password: 'Patient2026!',
       },
     });
@@ -1766,7 +2284,7 @@ test('Arabic clinical reports, Hospital Clinician AI Chat (global & patient), da
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'empty.ar@patient.sa',
+        email: 'test-user-22@example.invalid',
         password: 'EmptyPatient2026!',
         name: 'Sami Al-Harbi',
         nameAr: 'سامي الحربي',
@@ -1859,7 +2377,7 @@ test('Arabic clinical reports, Hospital Clinician AI Chat (global & patient), da
       sub: 'staff-h2',
       role: 'physician',
       hospitalId: 'h2',
-      email: 'doc@h2.sa',
+      email: 'test-user-10@example.invalid',
     });
     const crossHospGlobal = await injectRequest(app, {
       method: 'POST',
@@ -2242,7 +2760,7 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
       const p101Login = await injectRequest(app, {
         method: 'POST',
         url: '/api/auth/patient/login',
-        body: { email: 'ahmed.mansoor@patient.sa', password: 'Patient2026!' },
+        body: { email: 'patient1@example.invalid', password: 'Patient2026!' },
       });
       assert.equal(p101Login.status, 200);
       const { token: p101Token } = p101Login.json() as { token: string };
@@ -2250,7 +2768,7 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
       const p102Login = await injectRequest(app, {
         method: 'POST',
         url: '/api/auth/patient/login',
-        body: { email: 'fatima.zahra@patient.sa', password: 'Patient2026!' },
+        body: { email: 'patient2@example.invalid', password: 'Patient2026!' },
       });
       assert.equal(p102Login.status, 200);
       const { token: p102Token } = p102Login.json() as { token: string };
@@ -2258,7 +2776,7 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
       const staff1Login = await injectRequest(app, {
         method: 'POST',
         url: '/api/auth/staff/login',
-        body: { email: 'dr.nadia@kingfaisal-health.org', password: 'DhtHospital2026!' },
+        body: { email: 'physician1@example.invalid', password: 'DhtHospital2026!' },
       });
       assert.equal(staff1Login.status, 200);
       const { token: staff1Token } = staff1Login.json() as { token: string };
@@ -2266,7 +2784,7 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
       const staff2Login = await injectRequest(app, {
         method: 'POST',
         url: '/api/auth/staff/login',
-        body: { email: 'dr.tariq@kingfaisal-health.org', password: 'DhtDoctor2026!' },
+        body: { email: 'physician2@example.invalid', password: 'DhtDoctor2026!' },
       });
       assert.equal(staff2Login.status, 200);
       const { token: staff2Token } = staff2Login.json() as { token: string };
@@ -2475,21 +2993,21 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
       const p101Login = await injectRequest(app2, {
         method: 'POST',
         url: '/api/auth/patient/login',
-        body: { email: 'ahmed.mansoor@patient.sa', password: 'Patient2026!' },
+        body: { email: 'patient1@example.invalid', password: 'Patient2026!' },
       });
       const { token: p101Token } = p101Login.json() as { token: string };
 
       const staff1Login = await injectRequest(app2, {
         method: 'POST',
         url: '/api/auth/staff/login',
-        body: { email: 'dr.nadia@kingfaisal-health.org', password: 'DhtHospital2026!' },
+        body: { email: 'physician1@example.invalid', password: 'DhtHospital2026!' },
       });
       const { token: staff1Token } = staff1Login.json() as { token: string };
 
       const staff2Login = await injectRequest(app2, {
         method: 'POST',
         url: '/api/auth/staff/login',
-        body: { email: 'dr.tariq@kingfaisal-health.org', password: 'DhtDoctor2026!' },
+        body: { email: 'physician2@example.invalid', password: 'DhtDoctor2026!' },
       });
       const { token: staff2Token } = staff2Login.json() as { token: string };
 
@@ -2497,7 +3015,7 @@ test('persistent SQLite AI chat sessions: patient companion continuity, reload p
         sub: 'staff-h2',
         role: 'physician',
         hospitalId: 'h2',
-        email: 'doc@h2.sa',
+        email: 'test-user-10@example.invalid',
       });
 
       let chatSeq = 0;
@@ -2785,7 +3303,7 @@ test('activityLevel (low/moderate/high) across registration, profile PATCH, hosp
     const staffLoginRes = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/staff/login',
-      body: { email: 'dr.nadia@kingfaisal-health.org', password: 'DhtHospital2026!' },
+      body: { email: 'physician1@example.invalid', password: 'DhtHospital2026!' },
     });
     const { token: staffToken } = staffLoginRes.json() as { token: string };
 
@@ -2794,7 +3312,7 @@ test('activityLevel (low/moderate/high) across registration, profile PATCH, hosp
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'activity.user@patient.sa',
+        email: 'test-user-23@example.invalid',
         password: 'ActivityPass2026!',
         name: 'Zaid Al-Dosari',
         age: 34,
@@ -2998,7 +3516,7 @@ test('activityLevel (low/moderate/high) across registration, profile PATCH, hosp
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'inferred@patient.sa',
+        email: 'test-user-24@example.invalid',
         password: 'InferredPass2026!',
         name: 'Inferred User',
         age: 40,
@@ -3093,7 +3611,7 @@ test('SQLite ensureColumns migrates legacy profiles and health_readings tables t
         allergies_json, medications_json, emergency_contacts_json, language,
         onboarding_completed, created_at
       ) VALUES (
-        'p-legacy', 'legacy@patient.sa', 'patient', 'Legacy User', 48, 75, 172, '[]',
+        'p-legacy', 'test-user-25@example.invalid', 'patient', 'Legacy User', 48, 75, 172, '[]',
         '[]', '[]', '[]', 'en', 1, '2026-12-01T00:00:00.000Z'
       );
       INSERT INTO health_readings (
@@ -3276,7 +3794,7 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
     type: 'hospital',
     country: 'SA',
     city: 'Jeddah',
-    contactEmail: 'care@jeddah.sa',
+    contactEmail: 'test-user-26@example.invalid',
     pairCode: 'JED-2026',
   });
 
@@ -3290,7 +3808,7 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
     sub: 'staff-1',
     role: 'physician',
     hospitalId: 'h1',
-    email: 'dr.nadia@kingfaisal-health.org',
+    email: 'physician1@example.invalid',
     permissions: [
       'edit_patient_clinical',
       'edit_patient_basic',
@@ -3303,7 +3821,7 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
     sub: 'staff-h2',
     role: 'physician',
     hospitalId: 'h2',
-    email: 'doc@jeddah.sa',
+    email: 'test-user-27@example.invalid',
   });
 
   let h1Client: Awaited<ReturnType<typeof connectHospitalSocketClient>> | null = null;
@@ -3328,7 +3846,7 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: 'realtime@patient.sa',
+        email: 'test-user-28@example.invalid',
         password: 'RealTimePass2026!',
         name: 'Salma Al-Harbi',
         pairCode: 'KFSH-2026',
@@ -3536,7 +4054,7 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
       const r = await origFetch(`${baseUrl}/api/auth/profile/${patientId}/contacts`, {
         method: 'POST',
         headers: patHeaders,
-        body: JSON.stringify({ name: 'Omar', relation: 'Brother', phone: '0509998877' }),
+        body: JSON.stringify({ name: 'Omar', relation: 'Brother', phone: '+00000000000' }),
       });
       assert.equal(r.status, 201);
       addedContactId = ((await r.json()) as { contact: { id: string } }).contact.id;
@@ -3549,6 +4067,12 @@ test('Socket.IO pushes patient:updated to linked hospital rooms across patient/h
       );
       assert.equal(r.status, 200);
     });
+    const restoredContact = await origFetch(`${baseUrl}/api/auth/profile/${patientId}/contacts`, {
+      method: 'POST',
+      headers: patHeaders,
+      body: JSON.stringify({ name: 'Omar', relation: 'Brother', phone: '+00000000000' }),
+    });
+    assert.equal(restoredContact.status, 201);
 
     // 6. Hospital chart edits, notes, and alert acknowledgement
     await expectUpdatedEvent('note', async () => {
@@ -3734,7 +4258,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         allergies_json, medications_json, emergency_contacts_json, language,
         onboarding_completed, created_at
       ) VALUES (
-        'p-legacy-id', 'legacy.id@patient.sa', 'patient', 'Legacy ID User', '2098765432', 45, 72, 170, '[]',
+        'p-legacy-id', 'test-user-29@example.invalid', 'patient', 'Legacy ID User', '2098765432', 45, 72, 170, '[]',
         '[]', '[]', '[]', 'en', 1, '2026-12-01T00:00:00.000Z'
       );
       INSERT INTO alerts (
@@ -3758,7 +4282,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
     // Clear legacy fixture and seed fresh demo data on migrated schema
     migratedStore.clearAllTables();
     seedDemoHospitalDataIfEmpty(migratedStore);
-    assert.equal(migratedStore.getProfile('p-101')?.idType, 'national_id');
+    assert.equal(migratedStore.getProfile('p-101')?.idType, undefined);
     assert.equal(migratedStore.getAlertById('al-101')?.triggerSource, 'clinical_ai');
     assert.equal(migratedStore.getAlertById('al-104')?.triggerSource, 'auto_missed_checkin');
 
@@ -3768,7 +4292,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
     const p102Seeded = migratedStore.getProfile('p-102')!;
     migratedStore.saveProfile({ ...p102Seeded, idType: 'iqama' });
     seedDemoHospitalDataIfEmpty(migratedStore);
-    assert.equal(migratedStore.getProfile('p-101')?.idType, 'national_id');
+    assert.equal(migratedStore.getProfile('p-101')?.idType, undefined);
     assert.equal(migratedStore.getProfile('p-102')?.idType, 'iqama');
 
     const { app, httpServer } = createApiApp({ enableScheduler: false });
@@ -3777,7 +4301,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         sub: 'staff-1',
         role: 'physician',
         hospitalId: 'h1',
-        email: 'dr.nadia@kingfaisal-health.org',
+        email: 'physician1@example.invalid',
       });
 
       // 2. Registration validates nationalId (6-24 alphanumeric) and auto-infers vs preserves idType
@@ -3785,7 +4309,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         method: 'POST',
         url: '/api/auth/patient/register',
         body: {
-          email: 'bad.nid@patient.sa',
+          email: 'test-user-30@example.invalid',
           password: 'Password123!',
           name: 'Bad NID',
           nationalId: '123',
@@ -3797,7 +4321,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         method: 'POST',
         url: '/api/auth/patient/register',
         body: {
-          email: 'bad.chars@patient.sa',
+          email: 'test-user-31@example.invalid',
           password: 'Password123!',
           name: 'Bad Chars',
           nationalId: '1048-2910',
@@ -3810,7 +4334,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         method: 'POST',
         url: '/api/auth/patient/register',
         body: {
-          email: 'iqama.user@patient.sa',
+          email: 'test-user-32@example.invalid',
           password: 'Password123!',
           name: 'Tariq Iqama',
           nationalId: '2145678901',
@@ -3830,7 +4354,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         method: 'POST',
         url: '/api/auth/patient/register',
         body: {
-          email: 'explicit.nid@patient.sa',
+          email: 'test-user-33@example.invalid',
           password: 'Password123!',
           name: 'Explicit ID',
           nationalId: '1122334455',
@@ -3849,7 +4373,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         method: 'POST',
         url: '/api/auth/patient/register',
         body: {
-          email: 'autonid@patient.sa',
+          email: 'test-user-34@example.invalid',
           password: 'Password123!',
           name: 'Auto NID',
           nationalId: '1098112233',
@@ -3927,7 +4451,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         url: '/api/hospitals/h1/patients',
         headers: { Authorization: `Bearer ${staffToken}` },
         body: {
-          email: 'bad.intake@patient.sa',
+          email: 'test-user-35@example.invalid',
           name: 'Bad Intake',
           age: 50,
           weight: 70,
@@ -3942,7 +4466,7 @@ test('National ID / Iqama validation, auto-inference, hospital intake/edit, sear
         url: '/api/hospitals/h1/patients',
         headers: { Authorization: `Bearer ${staffToken}` },
         body: {
-          email: 'hosp.iqama@patient.sa',
+          email: 'test-user-36@example.invalid',
           name: 'Saeed Al-Yamani',
           age: 52,
           weight: 80,
@@ -4019,14 +4543,14 @@ test('Check-in 1h interval config, hospital PatientRiskSummary checkInStatus vis
       sub: 'staff-1',
       role: 'physician',
       hospitalId: 'h1',
-      email: 'dr.nadia@kingfaisal-health.org',
+      email: 'physician1@example.invalid',
     });
 
     const regRes = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'checkin1h@patient.sa',
+        email: 'test-user-37@example.invalid',
         password: 'Password123!',
         name: 'Faisal Checkin',
         pairCode: 'KFSH-2026',
@@ -4168,20 +4692,27 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
   const origFetch = globalThis.fetch;
   const prevWaToken = env.whatsappCloudToken;
   const prevWaPhoneId = env.whatsappPhoneNumberId;
+  const prevTwilioAccountSid = env.twilioAccountSid;
+  const prevTwilioAuthToken = env.twilioAuthToken;
 
   try {
+    env.whatsappCloudToken = '';
+    env.whatsappPhoneNumberId = '';
+    env.twilioAccountSid = '';
+    env.twilioAuthToken = '';
+
     const staffToken = signAuthToken({
       sub: 'staff-1',
       role: 'physician',
       hospitalId: 'h1',
-      email: 'dr.nadia@kingfaisal-health.org',
+      email: 'physician1@example.invalid',
     });
 
     const regRes = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/register',
       body: {
-        email: 'alert.sources@patient.sa',
+        email: 'test-user-38@example.invalid',
         password: 'Password123!',
         name: 'Majid Al-Qahtani',
         pairCode: 'KFSH-2026',
@@ -4189,8 +4720,8 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
           {
             name: 'Huda Al-Qahtani',
             relation: 'Wife',
-            phone: '0507771122',
-            whatsapp: '0507771122',
+            phone: '+12025550123',
+            whatsapp: '+12025550123',
             notifyOn: ['high', 'critical', 'emergency'],
           },
         ],
@@ -4352,11 +4883,14 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
     assert.equal(manualBody.updatedAlert.familyNotifiedBy, 'Dr. Nadia Kareem (Manual)');
     assert.ok(manualBody.updatedAlert.channels.includes('whatsapp'));
 
-    // 7. Automated provider delivery (sentCount > 0) updates missed check-in alert cleanly
-    env.whatsappCloudToken = 'test-wa-token';
-    env.whatsappPhoneNumberId = '12345678';
+    // 7. Provider acceptance stays pending until a delivery receipt arrives.
+    env.whatsappCloudToken = '';
+    env.whatsappPhoneNumberId = '';
+    env.twilioAccountSid = 'AC_TEST';
+    env.twilioAuthToken = 'auth_test';
+    let mockSidCounter = 0;
     globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ messages: [{ id: 'wamid.ping.001' }] }), {
+      new Response(JSON.stringify({ sid: `SM_TEST_PING_${++mockSidCounter}`, status: 'queued' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       })) as typeof fetch;
@@ -4371,6 +4905,7 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
     const autoSentBody = autoSentPing.json() as {
       anySent: boolean;
       sentCount: number;
+      pendingCount: number;
       updatedAlert?: {
         id: string;
         familyNotified: boolean;
@@ -4379,13 +4914,22 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
         channels: string[];
       };
     };
-    assert.equal(autoSentBody.anySent, true);
-    assert.equal(autoSentBody.sentCount, 1);
-    assert.ok(autoSentBody.updatedAlert);
-    assert.equal(autoSentBody.updatedAlert.familyNotified, true);
-    assert.ok(autoSentBody.updatedAlert.familyNotifiedAt);
-    assert.equal(autoSentBody.updatedAlert.familyNotifiedBy, 'Dr. Nadia Kareem');
-    assert.ok(autoSentBody.updatedAlert.channels.includes('whatsapp'));
+    assert.equal(autoSentBody.anySent, false);
+    assert.equal(autoSentBody.sentCount, 0);
+    assert.equal(autoSentBody.pendingCount, 1);
+    assert.equal(autoSentBody.updatedAlert, undefined);
+    const confirmAlertDeliveries = (alertId: string) => {
+      for (const delivery of store1
+        .listNotificationDeliveryStatuses(profile.id)
+        .filter((item) => item.alertId === alertId && item.status !== 'delivered')) {
+        store1.updateNotificationDeliveryStatus(delivery.providerId, 'delivered');
+      }
+    };
+    confirmAlertDeliveries(missedAlerts[0].id);
+    const pingConfirmedAlert = store1.getAlertById(missedAlerts[0].id);
+    assert.equal(pingConfirmedAlert?.familyNotified, true);
+    assert.equal(pingConfirmedAlert?.familyNotifiedBy, 'Twilio delivery receipt');
+    assert.ok(pingConfirmedAlert?.channels.includes('whatsapp'));
 
     // Verify Auto SOS sets familyNotifiedBy = 'Auto SOS' and Auto Escalation sets 'Auto Escalation' when providers succeed
     const autoSosRes = await injectRequest(app, {
@@ -4398,6 +4942,7 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
     const autoSosAlert = (
       autoSosRes.json() as {
         alert: {
+          id: string;
           triggerSource?: string;
           familyNotified: boolean;
           familyNotifiedAt?: string;
@@ -4406,9 +4951,9 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
       }
     ).alert;
     assert.equal(autoSosAlert.triggerSource, 'manual_sos_button');
-    assert.equal(autoSosAlert.familyNotified, true);
-    assert.ok(autoSosAlert.familyNotifiedAt);
-    assert.equal(autoSosAlert.familyNotifiedBy, 'Auto SOS');
+    assert.equal(autoSosAlert.familyNotified, false);
+    confirmAlertDeliveries(autoSosAlert.id);
+    assert.equal(store1.getAlertById(autoSosAlert.id)?.familyNotified, true);
 
     // Verify Auto Escalation sets familyNotifiedBy = 'Auto Escalation' when providers succeed
     const trigAutoEsc = await injectRequest(app, {
@@ -4428,6 +4973,7 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
     const autoEscAlert = (
       evalAutoEsc.json() as {
         escalatedAlerts: {
+          id: string;
           triggerSource?: string;
           familyNotified: boolean;
           familyNotifiedAt?: string;
@@ -4436,9 +4982,9 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
       }
     ).escalatedAlerts[0];
     assert.equal(autoEscAlert.triggerSource, 'auto_missed_checkin');
-    assert.equal(autoEscAlert.familyNotified, true);
-    assert.ok(autoEscAlert.familyNotifiedAt);
-    assert.equal(autoEscAlert.familyNotifiedBy, 'Auto Escalation');
+    assert.equal(autoEscAlert.familyNotified, false);
+    confirmAlertDeliveries(autoEscAlert.id);
+    assert.equal(store1.getAlertById(autoEscAlert.id)?.familyNotified, true);
 
     // Verify GET /:hospitalId/alerts returns triggerSource, familyNotifiedAt, familyNotifiedBy and survives SQLite reload
     store1.close();
@@ -4471,13 +5017,15 @@ test('Alert triggerSource distinctions (manual SOS vs auto missed check-in vs cl
     const reloadedMissed = feedAlerts.find((a) => a.id === missedAlerts[0].id);
     assert.equal(reloadedMissed?.triggerSource, 'auto_missed_checkin');
     assert.equal(reloadedMissed?.familyNotified, true);
-    assert.equal(reloadedMissed?.familyNotifiedBy, 'Dr. Nadia Kareem');
+    assert.equal(reloadedMissed?.familyNotifiedBy, 'Twilio delivery receipt');
     assert.ok(reloadedMissed?.familyNotifiedAt);
     store2.close();
   } finally {
     globalThis.fetch = origFetch;
     env.whatsappCloudToken = prevWaToken;
     env.whatsappPhoneNumberId = prevWaPhoneId;
+    env.twilioAccountSid = prevTwilioAccountSid;
+    env.twilioAuthToken = prevTwilioAuthToken;
     httpServer.close();
     resetMemoryOrSqliteDb(':memory:');
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -4503,8 +5051,8 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
   };
 
   try {
-    const directorToken = await loginStaff('director@kingfaisal-health.org');
-    const physicianToken = await loginStaff('dr.nadia@kingfaisal-health.org');
+    const directorToken = await loginStaff('director@example.invalid');
+    const physicianToken = await loginStaff('physician1@example.invalid');
 
     // Director can list staff; physician cannot
     const staffList = await injectRequest(app, {
@@ -4528,7 +5076,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
       url: '/api/hospitals/h1/staff',
       headers: { Authorization: `Bearer ${directorToken}` },
       body: {
-        email: 'agent.test@kingfaisal-health.org',
+        email: 'test-user-39@example.invalid',
         password: 'AgentPass2026!',
         name: 'Agent Test',
         title: 'Care Coordinator',
@@ -4538,7 +5086,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
     });
     assert.equal(createAgent.status, 201);
     const agent = (createAgent.json() as { staff: { id: string } }).staff;
-    const agentToken = await loginStaff('agent.test@kingfaisal-health.org', 'AgentPass2026!');
+    const agentToken = await loginStaff('test-user-39@example.invalid', 'AgentPass2026!');
 
     // care_agent: basic patient edit allowed, clinical edit denied
     const basicPatch = await injectRequest(app, {
@@ -4586,7 +5134,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
     const inactiveLogin = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/staff/login',
-      body: { email: 'agent.test@kingfaisal-health.org', password: 'AgentPass2026!' },
+      body: { email: 'test-user-39@example.invalid', password: 'AgentPass2026!' },
     });
     assert.equal(inactiveLogin.status, 403);
 
@@ -4612,7 +5160,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
     const patientLogin = await injectRequest(app, {
       method: 'POST',
       url: '/api/auth/patient/login',
-      body: { email: 'ahmed.mansoor@patient.sa', password: 'Patient2026!' },
+      body: { email: 'patient1@example.invalid', password: 'Patient2026!' },
     });
     assert.equal(patientLogin.status, 200);
     const patientToken = (patientLogin.json() as { token: string }).token;
@@ -4791,7 +5339,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
       url: '/api/hospitals/h1/staff',
       headers: { Authorization: `Bearer ${directorToken}` },
       body: {
-        email: 'agent.two@kingfaisal-health.org',
+        email: 'test-user-40@example.invalid',
         password: 'AgentPass2026!',
         name: 'Agent Two',
         title: 'Care Coordinator',
@@ -4800,7 +5348,7 @@ test('RBAC staff admin, patient field permissions, AI notes/confirm-log, upload 
       },
     });
     assert.equal(createAgent2.status, 201);
-    const agent2Token = await loginStaff('agent.two@kingfaisal-health.org', 'AgentPass2026!');
+    const agent2Token = await loginStaff('test-user-40@example.invalid', 'AgentPass2026!');
 
     const agentNote = await injectRequest(app, {
       method: 'POST',

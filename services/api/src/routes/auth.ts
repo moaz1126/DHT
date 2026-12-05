@@ -31,6 +31,24 @@ import { getStore, toStaffSession, type StaffAccountRecord } from '../store/sqli
 export function createAuthRouter(emitPatientUpdated?: EmitPatientUpdatedFn): Router {
   const router = Router();
 
+router.post('/refresh', requireAuth, (req, res) => {
+  if (req.auth?.role !== 'patient') {
+    res.status(403).json({ error: 'Patient authentication is required' });
+    return;
+  }
+  const profile = getStore().getProfile(req.auth.sub);
+  if (!profile) {
+    res.status(401).json({ error: 'Patient account is unavailable' });
+    return;
+  }
+  const token = signAuthToken({
+    sub: profile.id,
+    role: 'patient',
+    email: profile.email,
+  });
+  res.json({ token });
+});
+
 function signStaffToken(record: StaffAccountRecord): string {
   const staff = toStaffSession(record);
   return signAuthToken({
@@ -89,8 +107,8 @@ router.post('/staff/demo-login', (req, res) => {
     account = store.getStaffByEmail(requestedEmail);
   } else {
     account =
-      store.getStaffByEmail('director@kingfaisal-health.org') ||
-      store.getStaffByEmail('dr.nadia@kingfaisal-health.org') ||
+      store.getStaffByEmail('director@example.invalid') ||
+      store.getStaffByEmail('physician1@example.invalid') ||
       store.listStaffAccounts()[0];
   }
 
@@ -208,15 +226,20 @@ const EmergencyContactSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1),
   relation: z.string().min(1),
-  phone: z.string().min(6),
-  whatsapp: z.string().optional(),
+  phone: z.string().trim().min(6).optional(),
+  whatsapp: z.string().trim().min(6).optional(),
+  email: z.string().trim().email().optional(),
   notifyOn: z
     .array(z.enum(['info', 'warning', 'high', 'critical', 'emergency']))
     .default(['critical', 'emergency']),
+}).refine((contact) => Boolean(contact.phone || contact.whatsapp || contact.email), {
+  message: 'A phone number, WhatsApp number, or email is required',
 });
 
 function normalizeContact(input: z.infer<typeof EmergencyContactSchema>): EmergencyContact {
-  const normalizedPhone = normalizePhoneE164(input.phone) || input.phone.trim();
+  const normalizedPhone = input.phone
+    ? normalizePhoneE164(input.phone) || input.phone.trim()
+    : undefined;
   const normalizedWa = input.whatsapp
     ? normalizePhoneE164(input.whatsapp) || input.whatsapp.trim()
     : normalizedPhone;
@@ -226,6 +249,7 @@ function normalizeContact(input: z.infer<typeof EmergencyContactSchema>): Emerge
     relation: input.relation.trim(),
     phone: normalizedPhone,
     whatsapp: normalizedWa,
+    email: input.email?.trim().toLowerCase() || undefined,
     notifyOn: input.notifyOn,
   };
 }
@@ -446,6 +470,26 @@ router.post('/patient/login', (req, res) => {
     email: record.profile.email,
   });
 
+  res.json({ profile: record.profile, token });
+});
+
+router.post('/patient/demo-login', (_req, res) => {
+  if (!env.enableDemoAuth) {
+    res.status(403).json({ error: 'Demo authentication is disabled in this environment' });
+    return;
+  }
+
+  const record = getStore().getProfileWithAuth('p-101');
+  if (!record || record.profile.role !== 'patient' || !record.passwordHash) {
+    res.status(404).json({ error: 'Demo patient account not found' });
+    return;
+  }
+
+  const token = signAuthToken({
+    sub: record.profile.id,
+    role: record.profile.role,
+    email: record.profile.email,
+  });
   res.json({ profile: record.profile, token });
 });
 

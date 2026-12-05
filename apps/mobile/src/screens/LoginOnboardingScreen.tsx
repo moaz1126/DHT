@@ -1,7 +1,8 @@
-import { useState } from '@lynx-js/react';
+import { useEffect, useState } from '@lynx-js/react';
 import type { ActivityLevel, Condition, NationalIdType } from '@dht/types';
 import { strings, type Lang } from '../i18n/translations.js';
 import {
+  loginDemoPatient,
   loginPatient,
   registerPatient,
   type PatientAuthResponse,
@@ -11,6 +12,7 @@ interface Props {
   lang: Lang;
   onToggleLanguage: () => void;
   onAuthenticated: (auth: PatientAuthResponse) => void;
+  startupError?: string;
 }
 
 const ALL_CONDITIONS: { id: Condition; labelEn: string; labelAr: string }[] = [
@@ -31,6 +33,7 @@ export function LoginOnboardingScreen({
   lang,
   onToggleLanguage,
   onAuthenticated,
+  startupError = '',
 }: Props) {
   const t = strings[lang];
   const isRtl = lang === 'ar';
@@ -38,6 +41,10 @@ export function LoginOnboardingScreen({
   const [mode, setMode] = useState<AuthMode>('signin');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (startupError) setErrorMsg(startupError);
+  }, [startupError]);
 
   // Sign In state
   const [identifier, setIdentifier] = useState('');
@@ -96,7 +103,7 @@ export function LoginOnboardingScreen({
     if (submitting) return;
     setSubmitting(true);
     setErrorMsg('');
-    const res = await loginPatient('ahmed.mansoor@patient.sa', 'Patient2026!');
+    const res = await loginDemoPatient();
     setSubmitting(false);
 
     if (!res.ok) {

@@ -5,9 +5,15 @@ export interface AttachmentImage {
 }
 
 interface NativeMediaModule {
-  pickImage?: () => Promise<{ base64: string; mimeType?: string; label?: string } | null>;
+  pickImage?: (callback: (response: string) => void) => void;
   openUrl?: (url: string) => void;
   copyText?: (text: string) => void;
+}
+
+interface NativeImageResponse {
+  ok: boolean;
+  data?: { base64: string; mimeType?: string; label?: string } | null;
+  error?: string;
 }
 
 declare const NativeModules: { MediaBridge?: NativeMediaModule } | undefined;
@@ -47,9 +53,29 @@ export function parseDataUrlImage(raw: string): AttachmentImage | null {
 export async function pickImageFromDevice(): Promise<AttachmentImage | null> {
   const bridge = nativeMedia();
   if (bridge?.pickImage) {
-    const picked = await bridge.pickImage();
+    const response = await new Promise<string>((resolve, reject) => {
+      try {
+        bridge.pickImage?.(resolve);
+      } catch (error) {
+        reject(error);
+      }
+    });
+    let result: NativeImageResponse;
+    try {
+      result = JSON.parse(response) as NativeImageResponse;
+    } catch {
+      throw new Error('Android photo picker returned an invalid response');
+    }
+    if (!result.ok) {
+      throw new Error(result.error || 'Unable to select a photo');
+    }
+    const picked = result.data;
     if (!picked?.base64) return null;
     const mimeType = picked.mimeType || 'image/jpeg';
+    const bytes = Math.floor((picked.base64.length * 3) / 4);
+    if (bytes > MAX_IMAGE_BYTES) {
+      throw new Error('The selected photo is larger than 4 MB and cannot be uploaded');
+    }
     return {
       base64: picked.base64,
       mimeType,
@@ -82,7 +108,9 @@ export async function pickImageFromDevice(): Promise<AttachmentImage | null> {
     readAsDataURL: (file: unknown) => void;
   } }).FileReader;
 
-  if (!doc?.createElement || !FileReaderCtor) return null;
+  if (!doc?.createElement || !FileReaderCtor) {
+    throw new Error('Photo selection is unavailable in this app runtime');
+  }
 
   return new Promise<AttachmentImage | null>((resolve) => {
     try {

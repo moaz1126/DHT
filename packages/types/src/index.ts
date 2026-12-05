@@ -42,7 +42,7 @@ export interface ExerciseSession {
   title: string;
   startTime: string;
   durationMinutes: number;
-  caloriesBurned: number;
+  caloriesBurned?: number;
   distanceKm?: number;
   steps?: number;
   avgBpm?: number;
@@ -95,8 +95,9 @@ export interface EmergencyContact {
   id: string;
   name: string;
   relation: string;
-  phone: string; // international format
+  phone?: string; // international format
   whatsapp?: string;
+  email?: string;
   notifyOn: AlertLevel[];
 }
 
@@ -133,9 +134,9 @@ export interface HealthReading {
 export interface HealthConnectSyncPayload {
   userId: string;
   syncedAt: string;
-  readings: Omit<HealthReading, 'id' | 'userId'>[];
-  sleepSessions: Omit<SleepSession, 'id' | 'userId'>[];
-  foodLogs: Omit<FoodLog, 'id' | 'userId'>[];
+  readings: (Omit<HealthReading, 'id' | 'userId'> & { sourceRecordId?: string })[];
+  sleepSessions: (Omit<SleepSession, 'id' | 'userId'> & { sourceRecordId?: string })[];
+  foodLogs: (Omit<FoodLog, 'id' | 'userId'> & { sourceRecordId?: string })[];
   detectedNutritionApp?: string; // e.g., "MyFitnessPal", "Cronometer", "Samsung Health"
 }
 
@@ -396,12 +397,35 @@ export interface SosRequestPayload {
 export interface NotificationDeliveryResult {
   contactId?: string;
   recipientName: string;
-  phone: string;
+  phone?: string;
+  email?: string;
   channel: NotificationChannel;
-  status: 'sent' | 'failed' | 'unconfigured_simulated';
+  status:
+    | 'accepted'
+    | 'queued'
+    | 'sending'
+    | 'sent'
+    | 'delivered'
+    | 'read'
+    | 'failed'
+    | 'undelivered'
+    | 'canceled'
+    | 'unconfigured_simulated';
+  delivered?: boolean;
   providerId?: string;
   error?: string;
   waMeLink?: string;
+}
+
+export interface NotificationDeliveryStatusRecord {
+  providerId: string;
+  userId: string;
+  alertId?: string;
+  contactId?: string;
+  channel: NotificationChannel;
+  status: NotificationDeliveryResult['status'];
+  errorCode?: string;
+  updatedAt: string;
 }
 
 export interface SosDispatchResponse {
@@ -442,7 +466,7 @@ export interface FeatureToggles {
   hospitalSharing: boolean;
   emergencyCheckin: boolean;
   familyAlertsWhatsapp: boolean;
-  familyAlertsSms: boolean;
+  familyAlertsEmail: boolean;
   hospitalAlertsWhatsapp: boolean;
   dailyReminders: boolean;
   sleepTracking: boolean;

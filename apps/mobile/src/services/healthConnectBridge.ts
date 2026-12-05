@@ -1,181 +1,125 @@
 import type { HealthConnectSyncPayload, HealthConnectStatus } from '@dht/types';
 
 interface NativeHealthConnectModule {
-  requestPermissions?: (permissions: string[]) => Promise<string[]>;
-  syncLatestRecords?: () => Promise<Omit<HealthConnectSyncPayload, 'userId' | 'syncedAt'>>;
+  requestPermissions?: (callback: (response: string) => void) => void;
+  syncLatestRecords?: (callback: (response: string) => void) => void;
+  enableBackgroundSync?: (
+    apiUrl: string,
+    userId: string,
+    token: string,
+    callback: (response: string) => void
+  ) => void;
+  disableBackgroundSync?: (callback: (response: string) => void) => void;
+  getBackgroundSyncSession?: (callback: (response: string) => void) => void;
 }
 
 declare const NativeModules: { HealthConnectBridge?: NativeHealthConnectModule } | undefined;
 
-export const HEALTH_CONNECT_PERMISSIONS = [
-  'android.permission.health.READ_BLOOD_PRESSURE',
-  'android.permission.health.READ_BLOOD_GLUCOSE',
-  'android.permission.health.READ_HEART_RATE',
-  'android.permission.health.READ_RESTING_HEART_RATE',
-  'android.permission.health.READ_STEPS',
-  'android.permission.health.READ_DISTANCE',
-  'android.permission.health.READ_ACTIVE_CALORIES_BURNED',
-  'android.permission.health.READ_TOTAL_CALORIES_BURNED',
-  'android.permission.health.READ_EXERCISE',
-  'android.permission.health.READ_SLEEP',
-  'android.permission.health.READ_NUTRITION',
-  'android.permission.health.READ_OXYGEN_SATURATION',
-];
+export const HEALTH_CONNECT_BACKGROUND_PERMISSION =
+  'android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND';
+
+interface NativeResponse<T> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+}
+
+function getNativeBridge(): NativeHealthConnectModule | undefined {
+  return typeof NativeModules !== 'undefined' ? NativeModules?.HealthConnectBridge : undefined;
+}
+
+function callNative<T>(
+  method: ((callback: (response: string) => void) => void) | undefined,
+  unavailableMessage: string
+): Promise<T> {
+  if (!method) return Promise.reject(new Error(unavailableMessage));
+  return new Promise((resolve, reject) => {
+    try {
+      method((response) => {
+        let result: NativeResponse<T>;
+        try {
+          result = JSON.parse(response) as NativeResponse<T>;
+        } catch {
+          reject(new Error('Health Connect returned an invalid response'));
+          return;
+        }
+        if (!result.ok || result.data === undefined) {
+          reject(new Error(result.error || 'Health Connect request failed'));
+          return;
+        }
+        resolve(result.data);
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
 
 export interface HealthConnectSyncResult {
   status: HealthConnectStatus;
   payload: HealthConnectSyncPayload;
-  simulated: boolean;
 }
 
-/**
- * Connects to Android Google Health Connect via Lynx native bridge when available,
- * and falls back to clearly marked simulated sync records in Lynx Explorer preview.
- */
-export async function syncWithHealthConnect(
-  userId: string
-): Promise<HealthConnectSyncResult> {
-  const nativeBridge =
-    typeof NativeModules !== 'undefined' ? NativeModules?.HealthConnectBridge : undefined;
-
-  if (nativeBridge?.requestPermissions && nativeBridge?.syncLatestRecords) {
-    const granted = await nativeBridge.requestPermissions(HEALTH_CONNECT_PERMISSIONS);
-    const data = await nativeBridge.syncLatestRecords();
-    const payload: HealthConnectSyncPayload = {
-      userId,
-      syncedAt: new Date().toISOString(),
-      ...data,
-    };
-    return {
-      status: {
-        connected: true,
-        lastSyncedAt: payload.syncedAt,
-        grantedPermissions: granted,
-        hasExternalNutritionApp: Boolean(data.detectedNutritionApp),
-        externalNutritionAppName: data.detectedNutritionApp,
-      },
-      payload,
-      simulated: false,
-    };
+export async function syncWithHealthConnect(userId: string): Promise<HealthConnectSyncResult> {
+  const bridge = getNativeBridge();
+  if (!bridge?.requestPermissions || !bridge.syncLatestRecords) {
+    throw new Error('Install the Android app to connect Google Health Connect.');
   }
 
-  // Simulated Android Health Connect preview with fresh today timestamps
-  const nowDate = new Date();
-  const now = nowDate.toISOString();
-  const sleepDurationMin = 440;
-  const sleepEndDate = new Date(nowDate);
-  sleepEndDate.setHours(6, 35, 0, 0);
-  if (sleepEndDate.getTime() > nowDate.getTime()) {
-    sleepEndDate.setDate(sleepEndDate.getDate() - 1);
-  }
-  const sleepEndMs = sleepEndDate.getTime();
-  const sleepStartMs = sleepEndMs - sleepDurationMin * 60_000;
-
-  const isoAtOffset = (minutesFromStart: number) =>
-    new Date(sleepStartMs + minutesFromStart * 60_000).toISOString();
-
-  const eveningWalkStart = new Date(nowDate.getTime() - 95 * 60_000).toISOString();
-  const morningWalkStart = new Date(nowDate.getTime() - 6 * 3600_000).toISOString();
-
-  const payload: HealthConnectSyncPayload = {
-    userId,
-    syncedAt: now,
-    detectedNutritionApp: 'MyFitnessPal (Health Connect Preview)',
-    readings: [
-      {
-        timestamp: now,
-        bpSystolic: 128,
-        bpDiastolic: 82,
-        bpm: 76,
-        restingBpm: 69,
-        glucoseMgDl: 108,
-        spo2: 98,
-        steps: 7840,
-        activeMinutes: 46,
-        activeCaloriesKcal: 342,
-        totalCaloriesKcal: 2140,
-        distanceKm: 5.5,
-        exerciseSessions: [
-          {
-            id: `hc-walk-eve-${nowDate.getTime()}`,
-            type: 'walking',
-            title: 'Brisk Evening Walk',
-            startTime: eveningWalkStart,
-            durationMinutes: 30,
-            caloriesBurned: 155,
-            distanceKm: 2.4,
-            steps: 3240,
-            avgBpm: 112,
-            source: 'health_connect',
-          },
-          {
-            id: `hc-walk-morn-${nowDate.getTime()}`,
-            type: 'walking',
-            title: 'Morning Walk',
-            startTime: morningWalkStart,
-            durationMinutes: 16,
-            caloriesBurned: 82,
-            distanceKm: 1.2,
-            steps: 1620,
-            avgBpm: 103,
-            source: 'health_connect',
-          },
-        ],
-        source: 'health_connect',
-        fastingStatus: 'fasting',
-      },
-    ],
-    sleepSessions: [
-      {
-        startTime: isoAtOffset(0),
-        endTime: new Date(sleepEndMs).toISOString(),
-        durationMinutes: sleepDurationMin,
-        efficiencyPercent: 89,
-        score: 84,
-        source: 'health_connect',
-        stages: [
-          { stage: 'light', startTime: isoAtOffset(0), durationMinutes: 220 },
-          { stage: 'deep', startTime: isoAtOffset(220), durationMinutes: 110 },
-          { stage: 'rem', startTime: isoAtOffset(330), durationMinutes: 90 },
-          { stage: 'awake', startTime: isoAtOffset(420), durationMinutes: 20 },
-        ],
-      },
-    ],
-    foodLogs: [
-      {
-        timestamp: now,
-        mealType: 'breakfast',
-        items: [
-          {
-            name: 'Oatmeal with almonds & berries',
-            servingSize: 220,
-            calories: 320,
-            carbs: 44,
-            sodium: 140,
-            sugar: 7,
-            saturatedFat: 2.5,
-          },
-        ],
-        totalCalories: 320,
-        totalCarbs: 44,
-        totalSodium: 140,
-        totalSugar: 7,
-        totalSaturatedFat: 2.5,
-        source: 'health_connect',
-        sourceApp: 'MyFitnessPal',
-      },
-    ],
-  };
-
+  const permissionResult = await callNative<{ grantedPermissions: string[] }>(
+    bridge.requestPermissions.bind(bridge),
+    'Health Connect permission bridge is unavailable'
+  );
+  const records = await callNative<Omit<HealthConnectSyncPayload, 'userId' | 'syncedAt'>>(
+    bridge.syncLatestRecords.bind(bridge),
+    'Health Connect sync bridge is unavailable'
+  );
+  const syncedAt = new Date().toISOString();
+  const payload: HealthConnectSyncPayload = { userId, syncedAt, ...records };
   return {
     status: {
       connected: true,
-      lastSyncedAt: now,
-      grantedPermissions: HEALTH_CONNECT_PERMISSIONS,
-      hasExternalNutritionApp: true,
-      externalNutritionAppName: payload.detectedNutritionApp,
+      lastSyncedAt: syncedAt,
+      grantedPermissions: permissionResult.grantedPermissions,
+      hasExternalNutritionApp: Boolean(records.detectedNutritionApp),
+      externalNutritionAppName: records.detectedNutritionApp,
     },
     payload,
-    simulated: true,
   };
+}
+
+export async function enableHealthConnectBackgroundSync(
+  apiUrl: string,
+  userId: string,
+  token: string
+): Promise<void> {
+  const bridge = getNativeBridge();
+  if (!bridge?.enableBackgroundSync) {
+    throw new Error('Health Connect background sync is unavailable in this Android host');
+  }
+  await callNative<boolean>(
+    bridge.enableBackgroundSync.bind(bridge, apiUrl, userId, token),
+    'Health Connect background sync is unavailable'
+  );
+}
+
+export async function disableHealthConnectBackgroundSync(): Promise<void> {
+  const bridge = getNativeBridge();
+  if (!bridge?.disableBackgroundSync) return;
+  await callNative<boolean>(
+    bridge.disableBackgroundSync.bind(bridge),
+    'Health Connect background sync is unavailable'
+  );
+}
+
+export async function getHealthConnectBackgroundSession(): Promise<{
+  userId: string;
+  token: string;
+} | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.getBackgroundSyncSession) return null;
+  return callNative<{ userId: string; token: string } | null>(
+    bridge.getBackgroundSyncSession.bind(bridge),
+    'Health Connect background session is unavailable'
+  );
 }

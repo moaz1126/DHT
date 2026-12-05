@@ -9,6 +9,10 @@ import type { Alert, AuthTokenPayload, CareMessage, CheckInEvent } from '@dht/ty
 import { env, isCorsOriginAllowed } from './config/env';
 import { verifyAuthToken } from './services/authService';
 import { startBackgroundScheduler } from './services/checkinScheduler';
+import {
+  closePushNotificationQueue,
+  enqueuePushNotification,
+} from './services/pushNotificationQueue';
 import { isHospitalStaffRole } from './services/permissions';
 import { createAuthRouter } from './routes/auth';
 import { createHealthDataRouter } from './routes/healthData';
@@ -17,6 +21,7 @@ import { createHospitalRouter } from './routes/hospital';
 import { createSosRouter, type SosTriggerPayload } from './routes/sos';
 import { createAiProxyRouter } from './routes/aiProxy';
 import { createCareChatRouter } from './routes/careChat';
+import { createNotificationsRouter } from './routes/notifications';
 import {
   createPhotoTicketRouter,
   createPublicPhotoUploadRouter,
@@ -66,6 +71,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
 
   const emitPatientCheckIn = (userId: string, event: CheckInEvent): void => {
     io.to(`patient:${userId}`).emit('checkin:due', event);
+    void enqueuePushNotification(
+      { kind: 'checkin_due', userId, eventId: event.id },
+      event.id
+    ).catch((error) => {
+      console.error(`[push] Unable to enqueue check-in notification ${event.id}`, error);
+    });
   };
 
   const emitHospitalPatientUpdated: EmitPatientUpdatedFn = (userId, kind) => {
@@ -81,6 +92,19 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   const emitCareMessage = (message: CareMessage): void => {
     io.to(`patient:${message.patientId}`).emit('care:message', message);
     io.to(`hospital:${message.hospitalId}`).emit('care:message', message);
+    if (message.senderRole === 'clinician') {
+      void enqueuePushNotification(
+        {
+          kind: 'care_message',
+          userId: message.patientId,
+          hospitalId: message.hospitalId,
+          messageId: message.id,
+        },
+        message.id
+      ).catch((error) => {
+        console.error(`[push] Unable to enqueue care message notification ${message.id}`, error);
+      });
+    }
   };
 
   app.use(helmet());
@@ -118,6 +142,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.use(createPublicPhotoUploadRouter());
 
   app.use('/api/auth', createAuthRouter(emitHospitalPatientUpdated));
+  app.use('/api/notifications', createNotificationsRouter(emitHospitalPatientUpdated));
   app.use('/api/health-data', createHealthDataRouter(emitHospitalAlert, emitHospitalPatientUpdated));
   app.use('/api/users', createFeaturesRouter(emitHospitalAlert, emitHospitalPatientUpdated));
   app.use(
@@ -202,6 +227,9 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
 
   httpServer.on('close', () => {
     scheduler?.stop();
+    void closePushNotificationQueue().catch((error) => {
+      console.error('[push] Unable to close notification queue cleanly', error);
+    });
   });
 
   return {

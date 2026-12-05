@@ -100,6 +100,8 @@ function TeamContent() {
     createStaffMember,
     updateStaffMember,
     deactivateStaffMember,
+    getHospitalWhatsAppNumber,
+    updateHospitalWhatsAppNumber,
   } = useHospitalStore();
   const { locale, t } = useI18n();
   const canManage = Boolean(staffSession?.permissions?.includes('manage_staff'));
@@ -113,6 +115,11 @@ function TeamContent() {
   const [notice, setNotice] = useState('');
   const [confirmDeactivate, setConfirmDeactivate] = useState<HospitalStaffSession | null>(null);
   const [deactivating, setDeactivating] = useState(false);
+  const [hospitalWhatsapp, setHospitalWhatsapp] = useState('');
+  const [loadingHospitalWhatsapp, setLoadingHospitalWhatsapp] = useState(false);
+  const [savingHospitalWhatsapp, setSavingHospitalWhatsapp] = useState(false);
+  const [hospitalWhatsappError, setHospitalWhatsappError] = useState('');
+  const [hospitalWhatsappNotice, setHospitalWhatsappNotice] = useState('');
 
   const reload = useCallback(async () => {
     if (!canManage) return;
@@ -134,6 +141,55 @@ function TeamContent() {
     // the store recreates helper identities on every 8s telemetry refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, staffSession?.hospitalId]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    setLoadingHospitalWhatsapp(true);
+    setHospitalWhatsappError('');
+    void getHospitalWhatsAppNumber()
+      .then((number) => {
+        if (!cancelled) setHospitalWhatsapp(number);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setHospitalWhatsappError(
+            err instanceof Error ? err.message : t.team.whatsappLoadError
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingHospitalWhatsapp(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // The context recreates API methods during telemetry refreshes; only reload
+    // when the administrator or assigned hospital changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage, staffSession?.hospitalId]);
+
+  async function saveHospitalWhatsapp() {
+    if (savingHospitalWhatsapp) return;
+    setSavingHospitalWhatsapp(true);
+    setHospitalWhatsappError('');
+    setHospitalWhatsappNotice('');
+    try {
+      const saved = await updateHospitalWhatsAppNumber(hospitalWhatsapp.trim());
+      setHospitalWhatsapp(saved);
+      setHospitalWhatsappNotice(t.team.whatsappSaved);
+    } catch (err) {
+      setHospitalWhatsappError(
+        err instanceof ApiError && err.status === 400
+          ? t.team.whatsappInvalid
+          : err instanceof Error
+            ? err.message
+            : t.team.whatsappSaveError
+      );
+    } finally {
+      setSavingHospitalWhatsapp(false);
+    }
+  }
 
   const activeCount = useMemo(
     () => members.filter((m) => m.active !== false).length,
@@ -315,6 +371,57 @@ function TeamContent() {
             {loadError}
           </div>
         ) : null}
+
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-start gap-3">
+            <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-bold text-slate-900">{t.team.whatsappTitle}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                {t.team.whatsappDescription}
+              </p>
+              <label className="mt-4 block max-w-lg">
+                <span className="text-[11px] font-semibold text-slate-600">
+                  {t.team.whatsappNumber}
+                </span>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={hospitalWhatsapp}
+                  onChange={(event) => {
+                    setHospitalWhatsapp(event.target.value);
+                    setHospitalWhatsappError('');
+                    setHospitalWhatsappNotice('');
+                  }}
+                  placeholder={t.team.whatsappPlaceholder}
+                  disabled={loadingHospitalWhatsapp || savingHospitalWhatsapp}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-green-400 disabled:bg-slate-50"
+                />
+              </label>
+              {hospitalWhatsappError ? (
+                <p role="alert" className="mt-2 text-xs font-semibold text-red-600">
+                  {hospitalWhatsappError}
+                </p>
+              ) : null}
+              {hospitalWhatsappNotice ? (
+                <p role="status" className="mt-2 text-xs font-semibold text-green-700">
+                  {hospitalWhatsappNotice}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void saveHospitalWhatsapp()}
+                disabled={loadingHospitalWhatsapp || savingHospitalWhatsapp}
+                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2 text-xs font-bold text-white hover:bg-green-700 disabled:opacity-60"
+              >
+                {loadingHospitalWhatsapp || savingHospitalWhatsapp ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                {savingHospitalWhatsapp ? t.team.whatsappSaving : t.team.whatsappSave}
+              </button>
+            </div>
+          </div>
+        </section>
 
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           {loading ? (

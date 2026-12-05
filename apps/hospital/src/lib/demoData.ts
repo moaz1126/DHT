@@ -66,7 +66,7 @@ export interface StaffHint {
 export const DEMO_STAFF_HINTS: StaffHint[] = [
   {
     id: 'staff-0',
-    email: 'director@kingfaisal-health.org',
+    email: 'director@example.invalid',
     name: 'Dr. Lina Al-Harbi',
     title: 'Chief Medical Information Officer',
     department: 'Hospital Administration',
@@ -74,7 +74,7 @@ export const DEMO_STAFF_HINTS: StaffHint[] = [
   },
   {
     id: 'staff-1',
-    email: 'dr.nadia@kingfaisal-health.org',
+    email: 'physician1@example.invalid',
     name: 'Dr. Nadia Kareem',
     title: 'Chief Cardiologist',
     department: 'Cardiology & Chronic Care',
@@ -82,7 +82,7 @@ export const DEMO_STAFF_HINTS: StaffHint[] = [
   },
   {
     id: 'staff-2',
-    email: 'dr.tariq@kingfaisal-health.org',
+    email: 'physician2@example.invalid',
     name: 'Dr. Tariq Al-Otaibi',
     title: 'Endocrinology Consultant',
     department: 'Diabetes & Ramadan Metabolism',
@@ -90,7 +90,7 @@ export const DEMO_STAFF_HINTS: StaffHint[] = [
   },
   {
     id: 'staff-3',
-    email: 'nurse.sara@kingfaisal-health.org',
+    email: 'nurse@example.invalid',
     name: 'Sara Al-Dosari, RN',
     title: 'Senior Triage Coordinator',
     department: 'Remote Patient Monitoring',

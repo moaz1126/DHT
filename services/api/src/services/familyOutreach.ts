@@ -24,6 +24,7 @@ export interface NotifyFamilyOutcome {
   deliveries: ReturnType<typeof toNotificationDeliveryResult>[];
   anySent: boolean;
   sentCount: number;
+  pendingCount: number;
   simulatedCount: number;
   failedCount: number;
   updatedAlert?: Alert;
@@ -85,12 +86,19 @@ export async function notifyFamilyForPatient(
       : `${hospital?.name || 'Care Team'} (${actorName}) requests a family wellness check-in for ${profile.name}.`);
 
   const syntheticAlert: Alert = {
-    id: randomUUID(),
+    id: targetAlert?.id ?? randomUUID(),
     userId: patientId,
     level: level ?? targetAlert?.level ?? 'high',
     type: 'reading_anomaly',
     triggerSource: 'manual_hospital_ping',
     message: messageText,
+    messageAr: targetAlert?.messageAr
+      ? `تنبيه من فريق الرعاية للمريض ${profile.name}: ${targetAlert.messageAr}`
+      : message
+        ? 'رسالة من فريق الرعاية. يرجى مراجعة التفاصيل الإنجليزية أدناه.'
+        : targetAlert
+          ? `تنبيه من فريق الرعاية للمريض ${profile.name}. يرجى مراجعة التفاصيل الإنجليزية أدناه.`
+          : `يرجى التواصل مع ${profile.name} للاطمئنان عليه.`,
     channels: ['push'],
     hospitalNotified: true,
     familyNotified: false,
@@ -99,14 +107,19 @@ export async function notifyFamilyForPatient(
 
   const rawDeliveries = await notifyFamilyContacts(contacts, syntheticAlert, {
     whatsappEnabled: features.familyAlertsWhatsapp,
-    smsEnabled: features.familyAlertsSms,
+    emailEnabled: features.familyAlertsEmail,
     bypassNotifyOnFilter: true,
   });
 
   const deliveries = rawDeliveries.map(toNotificationDeliveryResult);
-  const sentCount = deliveries.filter((d) => d.status === 'sent').length;
+  const sentCount = deliveries.filter((d) => d.delivered).length;
+  const pendingCount = deliveries.filter((d) =>
+    ['accepted', 'queued', 'sending', 'sent'].includes(d.status)
+  ).length;
   const simulatedCount = deliveries.filter((d) => d.status === 'unconfigured_simulated').length;
-  const failedCount = deliveries.filter((d) => d.status === 'failed').length;
+  const failedCount = deliveries.filter(
+    (d) => d.status === 'failed' || d.status === 'undelivered' || d.status === 'canceled'
+  ).length;
 
   let updatedAlert: Alert | undefined;
   if (targetAlert) {
@@ -115,7 +128,7 @@ export async function notifyFamilyForPatient(
 
     if (sentCount > 0) {
       for (const d of deliveries) {
-        if (d.status === 'sent') {
+        if (d.delivered) {
           channels.add(d.channel);
         }
       }
@@ -145,6 +158,7 @@ export async function notifyFamilyForPatient(
       deliveries,
       anySent: sentCount > 0,
       sentCount,
+      pendingCount,
       simulatedCount,
       failedCount,
       ...(updatedAlert ? { updatedAlert } : {}),

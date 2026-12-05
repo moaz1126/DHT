@@ -43,7 +43,8 @@ interface Props {
   onAddContact: (
     name: string,
     relation: string,
-    phone: string
+    phone: string,
+    email: string
   ) => Promise<ContactActionOutcome>;
   onRemoveContact: (id: string) => Promise<ContactActionOutcome>;
   onSignOut: () => void;
@@ -189,14 +190,14 @@ const SAFETY_SETTINGS: SettingMeta[] = [
     arSub: 'إرسال رسالة واتساب للعائلة عند الخطر أو عدم الرد',
   },
   {
-    key: 'familyAlertsSms',
+    key: 'familyAlertsEmail',
     glyph: '✉',
     bg: '#DBEAFE',
     color: '#1D4ED8',
-    en: 'SMS Family Backup',
-    enSub: 'Backup SMS if WhatsApp delivery fails',
-    ar: 'رسائل SMS احتياطية للعائلة',
-    arSub: 'إرسال رسالة نصية عند تعذر الوصول عبر واتساب',
+    en: 'Email Family Backup',
+    enSub: 'Send a backup email if WhatsApp is unavailable',
+    ar: 'البريد الإلكتروني الاحتياطي للعائلة',
+    arSub: 'إرسال بريد إلكتروني احتياطي عند تعذر واتساب',
   },
   {
     key: 'hospitalSharing',
@@ -421,6 +422,7 @@ export function SettingsScreen({
   const [cName, setCName] = useState('');
   const [cRelation, setCRelation] = useState('');
   const [cPhone, setCPhone] = useState('');
+  const [cEmail, setCEmail] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [savingContact, setSavingContact] = useState(false);
   const [contactError, setContactError] = useState('');
@@ -612,13 +614,18 @@ export function SettingsScreen({
       : t.noneLabel;
 
   async function submitContact() {
-    if (!cName.trim() || !cPhone.trim() || savingContact) return;
+    if (!cName.trim() || savingContact) return;
+    if (!cPhone.trim() && !cEmail.trim()) {
+      setContactError(t.contactAddressRequired);
+      return;
+    }
     setSavingContact(true);
     setContactError('');
     const outcome = await onAddContact(
       cName.trim(),
       cRelation.trim() || (isRtl ? 'العائلة' : 'Family'),
-      cPhone.trim()
+      cPhone.trim(),
+      cEmail.trim()
     );
     setSavingContact(false);
     if (!outcome.ok) {
@@ -628,6 +635,7 @@ export function SettingsScreen({
     setCName('');
     setCRelation('');
     setCPhone('');
+    setCEmail('');
     setFormKey((k) => k + 1);
   }
 
@@ -1333,7 +1341,7 @@ export function SettingsScreen({
         </view>
         </CollapsibleSection>
 
-        {/* Family & Emergency Contacts (WhatsApp / SMS) */}
+        {/* Family & Emergency Contacts (WhatsApp / email) */}
         <CollapsibleSection
           title={t.familySection}
           subtitle={`${emergencyContacts.length} ${t.familyContactCountSuffix ?? ''}`.trim()}
@@ -1364,12 +1372,23 @@ export function SettingsScreen({
                     {contact.name} ({contact.relation})
                   </text>
                   <text className="dht-settings-sub" style={{ textAlign: isRtl ? 'right' : 'left' }}>
-                    {contact.whatsapp || contact.phone} • {t.whatsappReadyBadge}
+                    {[
+                      contact.whatsapp || contact.phone,
+                      contact.email,
+                      t.whatsappReadyBadge,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
                   </text>
                 </view>
                 <view
                   className="dht-pill"
-                  style={{ marginBottom: '0px', borderColor: '#FECACA', backgroundColor: '#FEF2F2' }}
+                  style={{
+                    flexShrink: 0,
+                    marginBottom: '0px',
+                    borderColor: '#FECACA',
+                    backgroundColor: '#FEF2F2',
+                  }}
                   bindtap={() => void removeContact(contact.id)}
                 >
                   <text style={{ color: '#DC2626', fontSize: '11px', fontWeight: '700' }}>
@@ -1422,6 +1441,18 @@ export function SettingsScreen({
               default-value=""
               placeholder={t.contactRelationPlaceholder}
               bindinput={(e) => setCRelation(e.detail.value)}
+            />
+            <input
+              key={`ce-${formKey}`}
+              className="dht-input"
+              style={{ textAlign: isRtl ? 'right' : 'left' }}
+              type="email"
+              default-value=""
+              placeholder={t.contactEmailPlaceholder}
+              bindinput={(e) => {
+                setCEmail(e.detail.value);
+                setContactError('');
+              }}
             />
             <input
               key={`cp-${formKey}`}

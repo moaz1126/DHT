@@ -31,13 +31,22 @@ const FeatureTogglesPatchSchema = z.object({
   hospitalSharing: z.boolean().optional(),
   emergencyCheckin: z.boolean().optional(),
   familyAlertsWhatsapp: z.boolean().optional(),
-  familyAlertsSms: z.boolean().optional(),
+  familyAlertsEmail: z.boolean().optional(),
   hospitalAlertsWhatsapp: z.boolean().optional(),
   dailyReminders: z.boolean().optional(),
   sleepTracking: z.boolean().optional(),
   nutritionTracking: z.boolean().optional(),
   ramadanMode: z.boolean().optional(),
   geminiChat: z.boolean().optional(),
+});
+
+const PushDeviceSchema = z.object({
+  token: z.string().trim().min(20).max(4096),
+  platform: z.literal('android'),
+});
+
+const RemovePushDeviceSchema = z.object({
+  token: z.string().trim().min(20).max(4096),
 });
 
 const CheckInConfigPutSchema = z.object({
@@ -175,6 +184,32 @@ export function createFeaturesRouter(
     res.json({ features: updated });
   });
 
+  router.post('/:userId/push-devices', requirePatientOnly, (req, res) => {
+    const parsed = PushDeviceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    getStore().savePushDevice({
+      userId: req.params.userId,
+      token: parsed.data.token,
+      platform: parsed.data.platform,
+    });
+    res.sendStatus(204);
+  });
+
+  router.delete('/:userId/push-devices', requirePatientOnly, (req, res) => {
+    const parsed = RemovePushDeviceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    getStore().removePushDevice(req.params.userId, parsed.data.token);
+    res.sendStatus(204);
+  });
+
   // ─── Sleep-Aware Emergency Check-In ─────────────────────────────────────────
 
   router.get('/:userId/checkin', requirePatientOrLinkedDoctor, (req, res) => {
@@ -212,6 +247,11 @@ export function createFeaturesRouter(
     store.saveCheckInConfig(updated);
     emitPatientUpdated?.(userId, 'checkin_config');
     res.json({ config: updated });
+  });
+
+  router.get('/:userId/notification-deliveries', requirePatientOrLinkedDoctor, (req, res) => {
+    const deliveries = getStore().listNotificationDeliveryStatuses(req.params.userId);
+    res.json({ deliveries });
   });
 
   router.post('/:userId/checkin/trigger', requirePatientOnly, (req, res) => {

@@ -66,6 +66,7 @@ export function CompanionChatScreen({
   const [confirmBusy, setConfirmBusy] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [attachBusy, setAttachBusy] = useState(false);
+  const [attachError, setAttachError] = useState('');
   const [copied, setCopied] = useState(false);
 
   let latestAssistantIndex = -1;
@@ -103,10 +104,18 @@ export function CompanionChatScreen({
 
   async function handleAttachDevice() {
     if (attachBusy) return;
+    setAttachError('');
     setAttachBusy(true);
-    await onAttachDevice();
-    setAttachBusy(false);
-    setSheetOpen(false);
+    try {
+      const attached = await onAttachDevice();
+      if (attached) setSheetOpen(false);
+    } catch (error) {
+      setAttachError(
+        error instanceof Error ? error.message : 'Unable to select or read the photo'
+      );
+    } finally {
+      setAttachBusy(false);
+    }
   }
 
   function handlePasteImage() {
@@ -433,6 +442,14 @@ export function CompanionChatScreen({
               <text className="dht-attach-option-sub">{t.attachFromDeviceHint}</text>
             </view>
           </view>
+          {attachError ? (
+            <text
+              className="dht-body"
+              style={{ color: '#B91C1C', marginTop: '8px', textAlign: isRtl ? 'right' : 'left' }}
+            >
+              {attachError}
+            </text>
+          ) : null}
 
           {/* <view
             className="dht-attach-option"

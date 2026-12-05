@@ -229,7 +229,8 @@ CREATE TABLE IF NOT EXISTS user_features (
   hospital_sharing BOOLEAN NOT NULL DEFAULT TRUE,
   emergency_checkin BOOLEAN NOT NULL DEFAULT TRUE,
   family_alerts_whatsapp BOOLEAN NOT NULL DEFAULT TRUE,
-  family_alerts_sms BOOLEAN NOT NULL DEFAULT TRUE,
+  family_alerts_sms BOOLEAN NOT NULL DEFAULT FALSE,
+  family_alerts_email BOOLEAN NOT NULL DEFAULT TRUE,
   hospital_alerts_whatsapp BOOLEAN NOT NULL DEFAULT FALSE,
   daily_reminders BOOLEAN NOT NULL DEFAULT TRUE,
   sleep_tracking BOOLEAN NOT NULL DEFAULT TRUE,
@@ -238,6 +239,11 @@ CREATE TABLE IF NOT EXISTS user_features (
   gemini_chat BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE user_features
+  ADD COLUMN IF NOT EXISTS family_alerts_email BOOLEAN NOT NULL DEFAULT TRUE;
+
+UPDATE user_features SET family_alerts_sms = FALSE;
 
 -- ─── Hospitals & Provider Links ──────────────────────────────────────────────
 

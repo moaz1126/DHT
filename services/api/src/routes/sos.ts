@@ -66,34 +66,52 @@ export function createSosRouter(
     const { latitude, longitude, accuracyMeters, note, symptoms } = parsed.data;
     const hasCoords = latitude !== undefined && longitude !== undefined;
     const vitalsBits: string[] = [];
+    const vitalsBitsAr: string[] = [];
     if (latestReading?.bpSystolic && latestReading?.bpDiastolic) {
       vitalsBits.push(`BP ${latestReading.bpSystolic}/${latestReading.bpDiastolic}`);
+      vitalsBitsAr.push(`ضغط الدم ${latestReading.bpSystolic}/${latestReading.bpDiastolic}`);
     }
     if (latestReading?.bpm || latestReading?.restingBpm) {
-      vitalsBits.push(`HR ${latestReading.bpm ?? latestReading.restingBpm} bpm`);
+      const bpm = latestReading.bpm ?? latestReading.restingBpm;
+      vitalsBits.push(`HR ${bpm} bpm`);
+      vitalsBitsAr.push(`النبض ${bpm} نبضة/دقيقة`);
     }
     if (latestReading?.glucoseMgDl !== undefined) {
       vitalsBits.push(`Glucose ${latestReading.glucoseMgDl} mg/dL`);
+      vitalsBitsAr.push(`سكر الدم ${latestReading.glucoseMgDl} ملغم/ديسيلتر`);
     }
     if (latestReading?.spo2 !== undefined) {
       vitalsBits.push(`SpO2 ${latestReading.spo2}%`);
+      vitalsBitsAr.push(`تشبع الأكسجين ${latestReading.spo2}%`);
     }
     if (latestSleep) {
-      vitalsBits.push(`Last sleep ${(latestSleep.durationMinutes / 60).toFixed(1)}h`);
+      const sleepHours = (latestSleep.durationMinutes / 60).toFixed(1);
+      vitalsBits.push(`Last sleep ${sleepHours}h`);
+      vitalsBitsAr.push(`مدة النوم الأخيرة ${sleepHours} ساعة`);
     }
 
     const details: string[] = [];
+    const detailsAr: string[] = [];
     if (vitalsBits.length > 0) details.push(`Vitals: ${vitalsBits.join(', ')}`);
-    if (symptoms?.length) details.push(`Symptoms: ${symptoms.join(', ')}`);
-    if (note) details.push(`Note: ${note}`);
+    if (vitalsBitsAr.length > 0) detailsAr.push(`المؤشرات الحيوية: ${vitalsBitsAr.join('، ')}`);
+    if (symptoms?.length) {
+      details.push(`Symptoms: ${symptoms.join(', ')}`);
+      detailsAr.push(`الأعراض: ${symptoms.join('، ')}`);
+    }
+    if (note) {
+      details.push(`Note: ${note}`);
+      detailsAr.push(`ملاحظة: ${note}`);
+    }
     if (hasCoords) {
       details.push(`Location: https://maps.google.com/?q=${latitude},${longitude}`);
+      detailsAr.push(`الموقع: https://maps.google.com/?q=${latitude},${longitude}`);
     }
 
     const sosId = randomUUID();
     const alertId = randomUUID();
     const createdAt = new Date().toISOString();
     const message = `SOS EMERGENCY triggered by ${profile.name}${profile.mrn ? ` (${profile.mrn})` : ''}.${details.length ? ` ${details.join(' | ')}` : ''}`;
+    const messageAr = `تم تفعيل نداء الطوارئ SOS بواسطة ${profile.name}${profile.mrn ? ` (رقم الملف ${profile.mrn})` : ''}.${detailsAr.length ? ` ${detailsAr.join(' | ')}` : ''}`;
 
     const alert: Alert = {
       id: alertId,
@@ -102,7 +120,7 @@ export function createSosRouter(
       type: 'emergency',
       triggerSource: 'manual_sos_button',
       message,
-      messageAr: `تنبيه طوارئ SOS من ${profile.name}`,
+      messageAr,
       channels: ['push'],
       hospitalNotified: false,
       familyNotified: false,
@@ -132,10 +150,10 @@ export function createSosRouter(
           const hospDelivery = await sendWhatsAppMessage(
             hospital.contactWhatsapp,
             `🚨 DHT HOSPITAL SOS: ${message}`,
-            { recipientName: hospital.name }
+            { recipientName: hospital.name, userId, alertId, familyContact: false }
           );
           allDeliveries.push(hospDelivery);
-          if (hospDelivery.status === 'sent') {
+          if (hospDelivery.delivered) {
             hospitalWhatsappSent = true;
           }
         }
@@ -144,13 +162,13 @@ export function createSosRouter(
 
     const familyDeliveries = await notifyFamilyContacts(profile.emergencyContacts, alert, {
       whatsappEnabled: features.familyAlertsWhatsapp,
-      smsEnabled: features.familyAlertsSms,
+      emailEnabled: features.familyAlertsEmail,
     });
     allDeliveries.push(...familyDeliveries);
 
     const sentChannels = new Set<NotificationChannel>();
     for (const d of allDeliveries) {
-      if (d.status === 'sent') {
+      if (d.delivered) {
         sentChannels.add(d.channel);
       }
     }
@@ -158,7 +176,7 @@ export function createSosRouter(
       if (!alert.channels.includes(ch)) alert.channels.push(ch);
     }
 
-    alert.familyNotified = familyDeliveries.some((d) => d.status === 'sent');
+    alert.familyNotified = familyDeliveries.some((d) => d.delivered);
     if (alert.familyNotified) {
       alert.familyNotifiedAt = createdAt;
       alert.familyNotifiedBy = 'Auto SOS';

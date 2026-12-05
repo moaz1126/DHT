@@ -866,7 +866,9 @@ export function SleepNutritionRamadanScreen({
                   >
                     {[
                       `${session.durationMinutes} ${t.minutesShort}`,
-                      `${session.caloriesBurned} ${t.kcal}`,
+                      session.caloriesBurned !== undefined
+                        ? `${session.caloriesBurned} ${t.kcal}`
+                        : '',
                       session.intensity
                         ? `${t.workoutIntensityLabel}: ${t.activityLevelShort[session.intensity]}`
                         : '',

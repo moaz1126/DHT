@@ -45,3 +45,5 @@ model_artifacts/
 # Logs
 *.log
 npm-debug.log*
+
+.env

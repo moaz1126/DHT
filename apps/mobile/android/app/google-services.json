@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "416239562663",
+    "project_id": "dht-app-116ff",
+    "storage_bucket": "dht-app-116ff.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:416239562663:android:e536ccaf8d4715c5a4d082",
+        "android_client_info": {
+          "package_name": "com.dht.mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "416239562663-kdis69g2h4f5eojrokeijb2ol2glg53e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGFfNvvMWOIhPBIqKjKCVXvotZchR0Ync"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "416239562663-kdis69g2h4f5eojrokeijb2ol2glg53e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

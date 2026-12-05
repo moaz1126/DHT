@@ -25,6 +25,7 @@ import type {
   SosRequestPayload,
   UserProfile,
 } from '@dht/types';
+import { saveNativeAppApiUrl } from './nativeSessionBridge.js';
 
 export const DEFAULT_LAN_API_URL = 'http://192.168.1.4:3000';
 const REQUEST_TIMEOUT_MS = 18_000;
@@ -313,6 +314,9 @@ export function getApiBaseUrl(): string {
 export function setApiBaseUrl(url: string): string {
   currentApiBaseUrl = normalizeBaseUrl(url);
   writeStorage(API_URL_STORAGE_KEY, currentApiBaseUrl);
+  void saveNativeAppApiUrl(currentApiBaseUrl).catch((error) => {
+    console.error('[session] Could not persist API URL', error);
+  });
   return currentApiBaseUrl;
 }
 
@@ -320,9 +324,9 @@ export function getAuthToken(): string | null {
   return currentAuthToken;
 }
 
-export function setAuthToken(token: string | null): void {
+export function setAuthToken(token: string | null, persist = true): void {
   currentAuthToken = token && token.trim() ? token.trim() : null;
-  writeStorage(AUTH_TOKEN_STORAGE_KEY, currentAuthToken);
+  if (persist) writeStorage(AUTH_TOKEN_STORAGE_KEY, currentAuthToken);
 }
 
 function extractErrorMessage(
@@ -421,6 +425,9 @@ async function discoverWorkingApiBaseUrl(excludeUrl?: string): Promise<string | 
     if (winner) {
       currentApiBaseUrl = winner;
       writeStorage(API_URL_STORAGE_KEY, winner);
+      void saveNativeAppApiUrl(winner).catch((error) => {
+        console.error('[session] Could not persist discovered API URL', error);
+      });
     }
     return winner;
   })();
@@ -553,6 +560,14 @@ export async function loginPatient(
   });
 }
 
+export async function loginDemoPatient(): Promise<ApiResult<PatientAuthResponse>> {
+  return requestApi('/api/auth/patient/demo-login', {
+    method: 'POST',
+    body: {},
+    auth: false,
+  });
+}
+
 export async function fetchProfile(
   userId: string
 ): Promise<ApiResult<{ profile: UserProfile }>> {
@@ -586,8 +601,9 @@ export async function addEmergencyContactApi(
   contact: {
     name: string;
     relation: string;
-    phone: string;
+    phone?: string;
     whatsapp?: string;
+    email?: string;
     notifyOn?: AlertLevel[];
   }
 ): Promise<ApiResult<{ contact: EmergencyContact; emergencyContacts: EmergencyContact[] }>> {
@@ -699,6 +715,26 @@ export interface CheckInConfigPatchPayload {
   notifyFamilyOnMiss?: boolean;
   notifyHospitalOnMiss?: boolean;
   whatsappAlertEnabled?: boolean;
+}
+
+export async function registerPushDeviceApi(
+  userId: string,
+  token: string
+): Promise<ApiResult<null>> {
+  return requestApi(`/api/users/${encodeURIComponent(userId)}/push-devices`, {
+    method: 'POST',
+    body: { token, platform: 'android' },
+  });
+}
+
+export async function unregisterPushDeviceApi(
+  userId: string,
+  token: string
+): Promise<ApiResult<null>> {
+  return requestApi(`/api/users/${encodeURIComponent(userId)}/push-devices`, {
+    method: 'DELETE',
+    body: { token },
+  });
 }
 
 export async function fetchCheckInDetailsApi(

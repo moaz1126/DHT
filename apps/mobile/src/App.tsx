@@ -30,13 +30,19 @@ import {
   getHealthOverviewApi,
   getPendingCheckInsApi,
   getRamadanApi,
+  getApiBaseUrl,
+  getAuthToken,
+  fetchProfile,
   patchFeaturesApi,
+  registerPushDeviceApi,
   removeEmergencyContactApi,
   respondCheckInApi,
   saveReadingApi,
+  setApiBaseUrl,
   setAuthToken,
   syncHealthConnectApi,
   triggerSosApi,
+  unregisterPushDeviceApi,
   updateCheckInConfigApi,
   updatePatientProfile,
   updateRamadanApi,
@@ -44,7 +50,22 @@ import {
   type PatientAuthResponse,
   type PatientProfilePatchPayload,
 } from './services/apiClient.js';
-import { syncWithHealthConnect } from './services/healthConnectBridge.js';
+import {
+  clearNativeAppSession,
+  loadNativeAppSession,
+  saveNativeAppSession,
+} from './services/nativeSessionBridge.js';
+import {
+  disableHealthConnectBackgroundSync,
+  enableHealthConnectBackgroundSync,
+  getHealthConnectBackgroundSession,
+  HEALTH_CONNECT_BACKGROUND_PERMISSION,
+  syncWithHealthConnect,
+} from './services/healthConnectBridge.js';
+import {
+  consumeNativePushIntent,
+  requestNativePushToken,
+} from './services/pushNotificationBridge.js';
 import { LoginOnboardingScreen } from './screens/LoginOnboardingScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import {
@@ -73,7 +94,7 @@ function defaultFeaturesFor(userId: string): FeatureToggles {
     hospitalSharing: true,
     emergencyCheckin: true,
     familyAlertsWhatsapp: true,
-    familyAlertsSms: true,
+    familyAlertsEmail: true,
     hospitalAlertsWhatsapp: false,
     dailyReminders: true,
     sleepTracking: true,
@@ -241,6 +262,8 @@ export function App() {
 
   const [hydrating, setHydrating] = useState(false);
   const [globalError, setGlobalError] = useState('');
+  const [restoringSession, setRestoringSession] = useState(true);
+  const [sessionRestoreError, setSessionRestoreError] = useState('');
 
   const [features, setFeatures] = useState<FeatureToggles>(() => defaultFeaturesFor(''));
   const [checkInConfig, setCheckInConfig] = useState<CheckInConfig>(() => defaultCheckInFor(''));
@@ -254,13 +277,13 @@ export function App() {
   } | null>(null);
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [sosBusy, setSosBusy] = useState(false);
+  const registeredPushTokenRef = useRef<string | null>(null);
 
   const [hcStatus, setHcStatus] = useState<HealthConnectStatus>({
     connected: false,
     grantedPermissions: [],
     hasExternalNutritionApp: false,
   });
-  const [hcSimulated, setHcSimulated] = useState(false);
   const [hcSyncing, setHcSyncing] = useState(false);
   const [hcNotice, setHcNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -276,6 +299,52 @@ export function App() {
 
   const t = strings[lang];
   const isRtl = lang === 'ar';
+
+  useEffect(() => {
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        const savedSession = await loadNativeAppSession();
+        if (!savedSession) return;
+
+        setApiBaseUrl(savedSession.apiUrl);
+        setAuthToken(savedSession.token, false);
+
+        const profileResult = await fetchProfile(savedSession.userId);
+        if (!profileResult.ok) {
+          if (
+            profileResult.status === 401 ||
+            profileResult.status === 403 ||
+            profileResult.status === 404
+          ) {
+            setAuthToken(null);
+            await clearNativeAppSession();
+            if (!cancelled) setSessionRestoreError(t.sessionExpired);
+          } else if (!cancelled) {
+            setSessionRestoreError(t.sessionUnavailable);
+          }
+          return;
+        }
+
+        if (!cancelled) {
+          handleAuthenticated({
+            profile: profileResult.data.profile,
+            token: savedSession.token,
+          });
+        }
+      } catch (error) {
+        console.error('[session] Could not restore saved sign-in', error);
+        if (!cancelled) setSessionRestoreError(t.sessionUnavailable);
+      } finally {
+        if (!cancelled) setRestoringSession(false);
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const chat = useCompanionChat({
     userId: profile?.id ?? '',
@@ -324,6 +393,21 @@ export function App() {
       cancelled = true;
       clearInterval(timer);
     };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    const userId = profile?.id;
+    if (!userId) return;
+    const timer = setInterval(() => {
+      void getHealthConnectBackgroundSession()
+        .then((session) => {
+          if (session?.userId === userId) setAuthToken(session.token, false);
+        })
+        .catch((error) => {
+          console.error('[health-connect] Could not refresh the app session token', error);
+        });
+    }, 60 * 60 * 1000);
+    return () => clearInterval(timer);
   }, [profile?.id]);
 
   async function refreshOverview(userId: string): Promise<string | null> {
@@ -430,6 +514,38 @@ export function App() {
     setHydrating(false);
   }
 
+  async function registerNativePushDevice(userId: string) {
+    try {
+      const token = await requestNativePushToken();
+      if (!token) return;
+      const result = await registerPushDeviceApi(userId, token);
+      if (!result.ok) {
+        throw new Error(result.error);
+      }
+      registeredPushTokenRef.current = token;
+    } catch (error) {
+      console.error('[push] Device registration failed', error);
+      setGlobalError(
+        `${t.pushRegistrationFailed} ${error instanceof Error ? error.message : ''}`.trim()
+      );
+    }
+  }
+
+  async function navigateFromPushIntent(userId: string) {
+    try {
+      const intent = await consumeNativePushIntent();
+      if (!intent || intent.userId !== userId) return;
+      if (intent.kind === 'care_message') {
+        setChatMode('care');
+        setActiveTab('chat');
+      } else if (intent.kind === 'checkin_due' || intent.kind === 'checkin_missed') {
+        setActiveTab('home');
+      }
+    } catch (error) {
+      console.error('[push] Unable to process notification launch', error);
+    }
+  }
+
   // Poll pending safety check-ins every 25s while signed in
   useEffect(() => {
     const userId = profile?.id;
@@ -444,6 +560,17 @@ export function App() {
 
   function handleAuthenticated(auth: PatientAuthResponse) {
     setAuthToken(auth.token);
+    setSessionRestoreError('');
+    void saveNativeAppSession({
+      apiUrl: getApiBaseUrl(),
+      userId: auth.profile.id,
+      token: auth.token,
+    }).catch((error) => {
+      console.error('[session] Could not securely save patient session', error);
+      setGlobalError(t.sessionSaveFailed);
+    });
+    void registerNativePushDevice(auth.profile.id);
+    void navigateFromPushIntent(auth.profile.id);
     const chosenLang: Lang = userToggledLang ? lang : (auth.profile.language || 'en');
     const shouldSyncLang = chosenLang !== auth.profile.language;
     const activeProfile: UserProfile = shouldSyncLang
@@ -462,7 +589,6 @@ export function App() {
     setLastCheckInReply(undefined);
     setSosStatus(null);
     setHcNotice(null);
-    setHcSimulated(false);
     setHcStatus({
       connected: false,
       grantedPermissions: [],
@@ -475,11 +601,29 @@ export function App() {
   }
 
   function handleSignOut() {
+    void clearNativeAppSession().catch((error) => {
+      console.error('[session] Could not clear saved patient session', error);
+    });
+    void disableHealthConnectBackgroundSync().catch((error) => {
+      console.error('[health-connect] Could not stop background sync', error);
+    });
+    const pushToken = registeredPushTokenRef.current;
+    if (profile?.id && pushToken) {
+      void unregisterPushDeviceApi(profile.id, pushToken).then((result) => {
+        if (!result.ok) {
+          console.error('[push] Device unregistration failed', result.error);
+        }
+      }).catch((error) => {
+        console.error('[push] Device unregistration failed', error);
+      });
+    }
+    registeredPushTokenRef.current = null;
     activeUserIdRef.current = null;
     setAuthToken(null);
     setProfile(null);
     setUserToggledLang(false);
     setGlobalError('');
+    setSessionRestoreError('');
     setLatestReading(null);
     setRecentReadings([]);
     setLatestSleep(undefined);
@@ -504,45 +648,8 @@ export function App() {
     setGlobalError('');
 
     try {
-      const { status, payload, simulated } = await syncWithHealthConnect(profile.id);
-      const enrichedReadings = payload.readings.map((r) => {
-        const steps = r.steps ?? 7400;
-        const activeMinutes = r.activeMinutes ?? Math.max(20, Math.round(steps / 160));
-        const activeCaloriesKcal = r.activeCaloriesKcal ?? Math.round(steps * 0.044);
-        const totalCaloriesKcal = r.totalCaloriesKcal ?? 1780 + activeCaloriesKcal;
-        const distanceKm = r.distanceKm ?? Number((steps * 0.00072).toFixed(2));
-        const exerciseSessions =
-          r.exerciseSessions && r.exerciseSessions.length > 0
-            ? r.exerciseSessions
-            : [
-                {
-                  type: 'walking' as const,
-                  title: 'Brisk Evening Walk',
-                  startTime: new Date(Date.now() - 90 * 60_000).toISOString(),
-                  durationMinutes: Math.min(45, activeMinutes),
-                  caloriesBurned: Math.round(activeCaloriesKcal * 0.48),
-                  distanceKm: Number((distanceKm * 0.45).toFixed(2)),
-                  steps: Math.round(steps * 0.45),
-                  avgBpm: r.bpm ?? 108,
-                  source: 'health_connect' as const,
-                },
-              ];
-        return {
-          ...r,
-          steps,
-          activeMinutes,
-          activeCaloriesKcal,
-          totalCaloriesKcal,
-          distanceKm,
-          exerciseSessions,
-        };
-      });
-
-      const enrichedPayload = {
-        ...payload,
-        readings: enrichedReadings,
-      };
-      const res = await syncHealthConnectApi(profile.id, enrichedPayload);
+      const { status, payload } = await syncWithHealthConnect(profile.id);
+      const res = await syncHealthConnectApi(profile.id, payload);
       setHcSyncing(false);
 
       if (!res.ok) {
@@ -557,15 +664,43 @@ export function App() {
         externalNutritionAppName:
           res.data.externalNutritionAppName || status.externalNutritionAppName,
       });
-      setHcSimulated(simulated);
+      let backgroundSyncNote = '';
+      if (status.grantedPermissions.includes(HEALTH_CONNECT_BACKGROUND_PERMISSION)) {
+        const token = getAuthToken();
+        if (token) {
+          try {
+            await enableHealthConnectBackgroundSync(getApiBaseUrl(), profile.id, token);
+          } catch (error) {
+            console.error('[health-connect] Could not enable background sync', error);
+            backgroundSyncNote = ` ${t.hcBackgroundSyncUnavailable}`;
+          }
+        } else {
+          backgroundSyncNote = ` ${t.hcBackgroundSyncUnavailable}`;
+        }
+      } else {
+        backgroundSyncNote = ` ${t.hcBackgroundPermissionMissing}`;
+      }
 
-      const primaryMove = enrichedReadings[0];
+      const primaryMove = payload.readings.reduce<
+        (typeof payload.readings)[number] | undefined
+      >((latest, reading) => {
+        if (
+          reading.steps === undefined &&
+          reading.distanceKm === undefined &&
+          reading.activeCaloriesKcal === undefined
+        ) {
+          return latest;
+        }
+        return !latest || Date.parse(reading.timestamp) > Date.parse(latest.timestamp)
+          ? reading
+          : latest;
+      }, undefined);
       const movementSuffix = primaryMove
         ? ` (${primaryMove.steps?.toLocaleString() ?? 0} ${t.stepsToday} • ${primaryMove.activeCaloriesKcal ?? 0} ${t.kcal} • ${primaryMove.distanceKm ?? 0} ${t.kmUnit})`
         : '';
       setHcNotice({
         ok: true,
-        text: `${simulated ? t.hcSimulatedNotice : t.hcNativeNotice}${movementSuffix}`,
+        text: `${t.hcNativeNotice}${movementSuffix}${backgroundSyncNote}`,
       });
 
       if (res.data.prediction) {
@@ -780,7 +915,9 @@ export function App() {
     const { hospitalNotified, deliveries } = res.data;
     const hospitalPart = hospitalNotified ? t.sosSentHospitalLive : t.sosLoggedHospitalQueue;
 
-    const sentCount = deliveries.filter((d) => d.status === 'sent').length;
+    const sentCount = deliveries.filter((d) =>
+      ['accepted', 'queued', 'sending', 'sent', 'delivered', 'read'].includes(d.status)
+    ).length;
     const simCount = deliveries.filter((d) => d.status === 'unconfigured_simulated').length;
     const failCount = deliveries.filter((d) => d.status === 'failed').length;
 
@@ -868,6 +1005,11 @@ export function App() {
       return;
     }
     setFeatures(res.data.features);
+    if (key === 'healthConnectSync' && !nextVal) {
+      void disableHealthConnectBackgroundSync().catch((error) => {
+        console.error('[health-connect] Could not stop background sync', error);
+      });
+    }
   }
 
   async function handleToggleRamadan(): Promise<ActionOutcome> {
@@ -984,14 +1126,16 @@ export function App() {
   async function handleAddContact(
     name: string,
     relation: string,
-    phone: string
+    phone: string,
+    email: string
   ): Promise<ContactActionOutcome> {
     if (!profile) return { ok: false, error: t.notSignedInError };
     const res = await addEmergencyContactApi(profile.id, {
       name,
       relation,
-      phone,
-      whatsapp: phone,
+      phone: phone || undefined,
+      whatsapp: phone || undefined,
+      email: email || undefined,
       notifyOn: ['critical', 'emergency'],
     });
     if (!res.ok) {
@@ -1015,11 +1159,22 @@ export function App() {
     return { ok: true };
   }
 
+  if (!profile && restoringSession) {
+    return (
+      <view className="dht-shell">
+        <view className="dht-card" style={{ margin: '24px 16px' }}>
+          <text className="dht-body">{t.sessionRestoring}</text>
+        </view>
+      </view>
+    );
+  }
+
   if (!profile) {
     return (
       <view className="dht-shell">
         <LoginOnboardingScreen
           lang={lang}
+          startupError={sessionRestoreError}
           onToggleLanguage={() => {
             setLang((l) => (l === 'en' ? 'ar' : 'en'));
             setUserToggledLang(true);
@@ -1195,7 +1350,6 @@ export function App() {
           alerts={alerts}
           recentSessions={recentExerciseSessions}
           hcStatus={hcStatus}
-          hcSimulated={hcSimulated}
           hcSyncing={hcSyncing}
           hcNotice={hcNotice}
           features={features}

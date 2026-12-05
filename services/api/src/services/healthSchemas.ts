@@ -15,7 +15,7 @@ export const ExerciseSessionSchema = z.object({
   title: z.string().trim().min(1).max(160),
   startTime: z.string().min(1),
   durationMinutes: z.number().min(0).max(1440),
-  caloriesBurned: z.number().nonnegative().max(15000),
+  caloriesBurned: z.number().nonnegative().max(15000).optional(),
   distanceKm: z.number().nonnegative().max(1000).optional(),
   steps: z.number().int().nonnegative().max(300000).optional(),
   avgBpm: z.number().int().min(25).max(250).optional(),
@@ -23,6 +23,7 @@ export const ExerciseSessionSchema = z.object({
 });
 
 export const ReadingSchema = z.object({
+  sourceRecordId: z.string().max(200).optional(),
   timestamp: z.string().optional(),
   bpSystolic: z.number().int().min(40).max(300).optional(),
   bpDiastolic: z.number().int().min(20).max(200).optional(),
@@ -49,6 +50,7 @@ export const ReadingSchema = z.object({
 });
 
 export const SleepSchema = z.object({
+  sourceRecordId: z.string().max(200).optional(),
   startTime: z.string(),
   endTime: z.string(),
   durationMinutes: z.number().int().min(0),
@@ -67,6 +69,7 @@ export const SleepSchema = z.object({
 });
 
 export const FoodSchema = z.object({
+  sourceRecordId: z.string().max(200).optional(),
   timestamp: z.string().optional(),
   mealType: z.enum(['suhoor', 'breakfast', 'lunch', 'dinner', 'iftar', 'snack']).default('snack'),
   customMealLabel: z.string().trim().min(1).max(80).optional(),

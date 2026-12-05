@@ -123,6 +123,17 @@ export function createHealthDataRouter(
     }
 
     const { detectedNutritionApp, readings, sleepSessions, foodLogs } = parsed.data;
+    const existingRecordIds = new Set([
+      ...store.listReadings(userId).map((record) => record.id),
+      ...store.listSleepSessions(userId).map((record) => record.id),
+      ...store.listFoodLogs(userId).map((record) => record.id),
+    ]);
+    let hasNewRecords = false;
+    const trackNewRecord = (recordId: string) => {
+      if (existingRecordIds.has(recordId)) return;
+      existingRecordIds.add(recordId);
+      hasNewRecords = true;
+    };
 
     store.runInTransaction(() => {
       if (detectedNutritionApp) {
@@ -130,9 +141,13 @@ export function createHealthDataRouter(
       }
 
       for (const r of readings) {
-        const { activityLevel, exerciseSessions, ...restReading } = r;
+        const { activityLevel, exerciseSessions, sourceRecordId, ...restReading } = r;
+        const id = sourceRecordId
+          ? `health-connect:${userId}:${sourceRecordId}`
+          : randomUUID();
+        trackNewRecord(id);
         store.addReading({
-          id: randomUUID(),
+          id,
           userId,
           timestamp: r.timestamp || new Date().toISOString(),
           ...restReading,
@@ -144,10 +159,15 @@ export function createHealthDataRouter(
 
       if (features.sleepTracking) {
         for (const s of sleepSessions) {
+          const { sourceRecordId, ...session } = s;
+          const id = sourceRecordId
+            ? `health-connect:${userId}:${sourceRecordId}`
+            : randomUUID();
+          trackNewRecord(id);
           store.addSleepSession({
-            id: randomUUID(),
+            id,
             userId,
-            ...s,
+            ...session,
             source: 'health_connect',
           });
         }
@@ -155,11 +175,16 @@ export function createHealthDataRouter(
 
       if (features.nutritionTracking) {
         for (const f of foodLogs) {
+          const { sourceRecordId, ...foodLog } = f;
+          const id = sourceRecordId
+            ? `health-connect:${userId}:${sourceRecordId}`
+            : randomUUID();
+          trackNewRecord(id);
           store.addFoodLog({
-            id: randomUUID(),
+            id,
             userId,
-            timestamp: f.timestamp || new Date().toISOString(),
-            ...f,
+            timestamp: foodLog.timestamp || new Date().toISOString(),
+            ...foodLog,
             source: 'health_connect',
             sourceApp: f.sourceApp || detectedNutritionApp,
           });
@@ -167,7 +192,9 @@ export function createHealthDataRouter(
       }
     });
 
-    const prediction = await runPredictionAndDispatchAlerts(userId, emitHospitalAlert);
+    const prediction = hasNewRecords
+      ? await runPredictionAndDispatchAlerts(userId, emitHospitalAlert)
+      : null;
     emitPatientUpdated?.(userId, 'health_connect');
     const savedApp = detectedNutritionApp || store.getExternalNutritionApp(userId);
     res.json({

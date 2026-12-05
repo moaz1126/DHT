@@ -35,7 +35,7 @@ import {
 import { generateClinicalReport } from '../services/clinicalReport';
 import { draftCareMessage } from '../services/careMessageAi';
 import { executeHospitalCommand } from '../services/hospitalCommands';
-import { normalizePhoneE164 } from '../services/notifications';
+import { isValidE164, normalizePhoneE164 } from '../services/notifications';
 import { notifyFamilyForPatient } from '../services/familyOutreach';
 import {
   ActivityLevelPatchSchema,
@@ -360,6 +360,55 @@ function guardLastSuperAdmin(
   }
 }
 
+const HospitalWhatsAppSettingsSchema = z.object({
+  contactWhatsapp: z.string().trim().max(40),
+});
+
+router.get(
+  '/:hospitalId/settings/whatsapp',
+  requireStaffPermission('manage_staff'),
+  (req, res) => {
+    const hospital = getStore().getHospital(req.params.hospitalId);
+    if (!hospital) {
+      res.status(404).json({ error: 'Hospital not found' });
+      return;
+    }
+    res.json({ contactWhatsapp: hospital.contactWhatsapp ?? '' });
+  }
+);
+
+router.patch(
+  '/:hospitalId/settings/whatsapp',
+  requireStaffPermission('manage_staff'),
+  (req, res) => {
+    const parsed = HospitalWhatsAppSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.flatten() });
+      return;
+    }
+
+    const store = getStore();
+    const hospital = store.getHospital(req.params.hospitalId);
+    if (!hospital) {
+      res.status(404).json({ error: 'Hospital not found' });
+      return;
+    }
+
+    const rawPhone = parsed.data.contactWhatsapp;
+    const normalizedPhone = rawPhone ? normalizePhoneE164(rawPhone) : '';
+    if (rawPhone && !isValidE164(normalizedPhone)) {
+      res.status(400).json({ error: 'Enter a valid international WhatsApp number' });
+      return;
+    }
+
+    const updated = store.saveHospital({
+      ...hospital,
+      contactWhatsapp: normalizedPhone || undefined,
+    });
+    res.json({ contactWhatsapp: updated.contactWhatsapp ?? '' });
+  }
+);
+
 router.get('/:hospitalId/staff', requireStaffPermission('manage_staff'), (req, res) => {
   const staff = getStore().listStaffAccountsForHospital(req.params.hospitalId);
   res.json({ staff: staff.map((record) => toStaffSession(record)) });
@@ -638,11 +687,14 @@ const IntakeContactSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1),
   relation: z.string().min(1),
-  phone: z.string().min(6),
-  whatsapp: z.string().optional(),
+  phone: z.string().trim().min(6).optional(),
+  whatsapp: z.string().trim().min(6).optional(),
+  email: z.string().trim().email().optional(),
   notifyOn: z
     .array(z.enum(['info', 'warning', 'high', 'critical', 'emergency']))
     .default(['high', 'critical', 'emergency']),
+}).refine((contact) => Boolean(contact.phone || contact.whatsapp || contact.email), {
+  message: 'A phone number, WhatsApp number, or email is required',
 });
 
 const IntakePatientSchema = z.object({
@@ -794,13 +846,14 @@ router.post(
     insuranceProvider: d.insuranceProvider,
     medications: d.medications.map((m) => ({ ...m, id: m.id || randomUUID() })),
     emergencyContacts: d.emergencyContacts.map((c) => {
-      const phone = normalizePhoneE164(c.phone) || c.phone.trim();
+      const phone = c.phone ? normalizePhoneE164(c.phone) || c.phone.trim() : undefined;
       return {
         id: c.id || randomUUID(),
         name: c.name.trim(),
         relation: c.relation.trim(),
         phone,
         whatsapp: c.whatsapp ? normalizePhoneE164(c.whatsapp) || c.whatsapp.trim() : phone,
+        email: c.email?.trim().toLowerCase() || undefined,
         notifyOn: c.notifyOn,
       };
     }),
@@ -1048,7 +1101,9 @@ router.post(
     return;
   }
 
-  const phone = normalizePhoneE164(parsed.data.phone) || parsed.data.phone.trim();
+  const phone = parsed.data.phone
+    ? normalizePhoneE164(parsed.data.phone) || parsed.data.phone.trim()
+    : undefined;
   const whatsapp = parsed.data.whatsapp
     ? normalizePhoneE164(parsed.data.whatsapp) || parsed.data.whatsapp.trim()
     : phone;
@@ -1058,6 +1113,7 @@ router.post(
     relation: parsed.data.relation.trim(),
     phone,
     whatsapp,
+    email: parsed.data.email?.trim().toLowerCase() || undefined,
     notifyOn: parsed.data.notifyOn,
   };
 

@@ -28,6 +28,7 @@ import type {
   NationalIdType,
   NotificationChannel,
   NotificationDeliveryResult,
+  NotificationDeliveryStatusRecord,
   PhysicianNote,
   RamadanRecommendation,
   RamadanSettings,
@@ -38,7 +39,7 @@ import type {
   UserRole,
 } from '@dht/types';
 import { env } from '../config/env';
-import { normalizePhoneE164 } from '../services/notifications';
+import { normalizePhoneE164 } from '../services/phoneNumbers';
 import { isHospitalStaffRole, resolveStaffPermissions } from '../services/permissions';
 import { mirrorToSupabase } from './supabaseClient';
 
@@ -126,6 +127,25 @@ export interface SosEventRecord {
   createdAt: string;
 }
 
+export interface PushDeviceRecord {
+  userId: string;
+  token: string;
+  platform: 'android';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveNotificationDeliveryInput {
+  providerId: string;
+  userId?: string;
+  alertId?: string;
+  contactId?: string;
+  channel: NotificationChannel;
+  status: NotificationDeliveryResult['status'];
+  errorCode?: string;
+  familyContact?: boolean;
+}
+
 export interface StoredAiChatMessage {
   id: string;
   sessionKey: string;
@@ -167,7 +187,7 @@ export function defaultFeatureToggles(userId: string): FeatureToggles {
     hospitalSharing: true,
     emergencyCheckin: true,
     familyAlertsWhatsapp: true,
-    familyAlertsSms: true,
+    familyAlertsEmail: true,
     hospitalAlertsWhatsapp: false,
     dailyReminders: true,
     sleepTracking: true,
@@ -455,6 +475,7 @@ export class SqliteStore {
         emergency_checkin INTEGER NOT NULL,
         family_alerts_whatsapp INTEGER NOT NULL,
         family_alerts_sms INTEGER NOT NULL,
+        family_alerts_email INTEGER NOT NULL DEFAULT 1,
         hospital_alerts_whatsapp INTEGER NOT NULL,
         daily_reminders INTEGER NOT NULL,
         sleep_tracking INTEGER NOT NULL,
@@ -531,6 +552,30 @@ export class SqliteStore {
         created_at TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_sos_events_user_created ON sos_events(user_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS notification_deliveries (
+        provider_id TEXT PRIMARY KEY,
+        user_id TEXT,
+        alert_id TEXT,
+        contact_id TEXT,
+        channel TEXT,
+        status TEXT NOT NULL,
+        error_code TEXT,
+        family_contact INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_notification_deliveries_user_updated
+        ON notification_deliveries(user_id, updated_at);
+
+      CREATE TABLE IF NOT EXISTS push_devices (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_push_devices_user ON push_devices(user_id);
 
       CREATE TABLE IF NOT EXISTS external_nutrition_apps (
         user_id TEXT PRIMARY KEY,
@@ -632,6 +677,11 @@ export class SqliteStore {
       { name: 'proposed_commands_json', definition: 'TEXT' },
       { name: 'image_preview_label', definition: 'TEXT' },
     ]);
+    this.ensureColumns('feature_toggles', [
+      { name: 'family_alerts_sms', definition: 'INTEGER NOT NULL DEFAULT 0' },
+      { name: 'family_alerts_email', definition: 'INTEGER NOT NULL DEFAULT 1' },
+    ]);
+    this.db.prepare('UPDATE feature_toggles SET family_alerts_sms = 0').run();
   }
 
   private ensureColumns(
@@ -690,6 +740,7 @@ export class SqliteStore {
       DELETE FROM ramadan_settings;
       DELETE FROM physician_notes;
       DELETE FROM sos_events;
+      DELETE FROM notification_deliveries;
       DELETE FROM external_nutrition_apps;
       DELETE FROM ai_chat_messages;
       DELETE FROM pending_photo_uploads;
@@ -1663,6 +1714,30 @@ export class SqliteStore {
   }
 
   addAlert(alert: Alert): Alert {
+    const confirmedRows = this.db
+      .prepare(
+        `SELECT DISTINCT channel FROM notification_deliveries
+         WHERE user_id = ? AND alert_id = ? AND family_contact = 1
+           AND status IN ('delivered', 'read')`
+      )
+      .all(alert.userId, alert.id);
+    const channels = new Set(alert.channels ?? ['push']);
+    for (const row of confirmedRows) {
+      if (row.channel === 'whatsapp' || row.channel === 'sms') {
+        channels.add(row.channel);
+      }
+    }
+    const alertWithDelivery =
+      confirmedRows.length > 0
+        ? {
+            ...alert,
+            channels: Array.from(channels),
+            familyNotified: true,
+            familyNotifiedAt: alert.familyNotifiedAt ?? new Date().toISOString(),
+            familyNotifiedBy: alert.familyNotifiedBy ?? 'Twilio delivery receipt',
+          }
+        : alert;
+
     this.db
       .prepare(
         `INSERT OR REPLACE INTO alerts
@@ -1672,40 +1747,40 @@ export class SqliteStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
-        alert.id,
-        alert.userId,
-        alert.level,
-        alert.type,
-        alert.triggerSource ?? null,
-        alert.message,
-        alert.messageAr ?? null,
-        JSON.stringify(alert.channels ?? ['push']),
-        alert.hospitalNotified ? 1 : 0,
-        alert.familyNotified ? 1 : 0,
-        alert.familyNotifiedAt ?? null,
-        alert.familyNotifiedBy ?? null,
-        alert.acknowledgedAt ?? null,
-        alert.acknowledgedBy ?? null,
-        alert.createdAt
+        alertWithDelivery.id,
+        alertWithDelivery.userId,
+        alertWithDelivery.level,
+        alertWithDelivery.type,
+        alertWithDelivery.triggerSource ?? null,
+        alertWithDelivery.message,
+        alertWithDelivery.messageAr ?? null,
+        JSON.stringify(alertWithDelivery.channels ?? ['push']),
+        alertWithDelivery.hospitalNotified ? 1 : 0,
+        alertWithDelivery.familyNotified ? 1 : 0,
+        alertWithDelivery.familyNotifiedAt ?? null,
+        alertWithDelivery.familyNotifiedBy ?? null,
+        alertWithDelivery.acknowledgedAt ?? null,
+        alertWithDelivery.acknowledgedBy ?? null,
+        alertWithDelivery.createdAt
       );
     mirrorToSupabase('alerts', {
-      id: alert.id,
-      user_id: alert.userId,
-      level: alert.level,
-      type: alert.type,
-      trigger_source: alert.triggerSource ?? null,
-      message: alert.message,
-      message_ar: alert.messageAr ?? null,
-      channels: alert.channels,
-      hospital_notified: alert.hospitalNotified,
-      family_notified: alert.familyNotified,
-      family_notified_at: alert.familyNotifiedAt ?? null,
-      family_notified_by: alert.familyNotifiedBy ?? null,
-      acknowledged_at: alert.acknowledgedAt ?? null,
-      acknowledged_by: alert.acknowledgedBy ?? null,
-      created_at: alert.createdAt,
+      id: alertWithDelivery.id,
+      user_id: alertWithDelivery.userId,
+      level: alertWithDelivery.level,
+      type: alertWithDelivery.type,
+      trigger_source: alertWithDelivery.triggerSource ?? null,
+      message: alertWithDelivery.message,
+      message_ar: alertWithDelivery.messageAr ?? null,
+      channels: alertWithDelivery.channels,
+      hospital_notified: alertWithDelivery.hospitalNotified,
+      family_notified: alertWithDelivery.familyNotified,
+      family_notified_at: alertWithDelivery.familyNotifiedAt ?? null,
+      family_notified_by: alertWithDelivery.familyNotifiedBy ?? null,
+      acknowledged_at: alertWithDelivery.acknowledgedAt ?? null,
+      acknowledged_by: alertWithDelivery.acknowledgedBy ?? null,
+      created_at: alertWithDelivery.createdAt,
     });
-    return alert;
+    return alertWithDelivery;
   }
 
   updateAlert(alert: Alert): Alert {
@@ -1752,6 +1827,178 @@ export class SqliteStore {
     this.db.exec('DELETE FROM alerts;');
   }
 
+  private rowToNotificationDeliveryStatus(row: Row): NotificationDeliveryStatusRecord | undefined {
+    const channel = asString(row.channel);
+    if (channel !== 'whatsapp' && channel !== 'sms') return undefined;
+    const userId = asOptString(row.user_id);
+    if (!userId) return undefined;
+
+    return {
+      providerId: asString(row.provider_id),
+      userId,
+      alertId: asOptString(row.alert_id),
+      contactId: asOptString(row.contact_id),
+      channel,
+      status: asString(row.status) as NotificationDeliveryStatusRecord['status'],
+      errorCode: asOptString(row.error_code),
+      updatedAt: asString(row.updated_at),
+    };
+  }
+
+  saveNotificationDelivery(input: SaveNotificationDeliveryInput): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO notification_deliveries
+          (provider_id, user_id, alert_id, contact_id, channel, status, error_code,
+           family_contact, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(provider_id) DO UPDATE SET
+           user_id = COALESCE(excluded.user_id, notification_deliveries.user_id),
+           alert_id = COALESCE(excluded.alert_id, notification_deliveries.alert_id),
+           contact_id = COALESCE(excluded.contact_id, notification_deliveries.contact_id),
+           channel = COALESCE(excluded.channel, notification_deliveries.channel),
+           status = CASE
+             WHEN notification_deliveries.status IN (
+               'delivered', 'read', 'failed', 'undelivered', 'canceled'
+             )
+               THEN notification_deliveries.status
+             ELSE excluded.status
+           END,
+           error_code = COALESCE(excluded.error_code, notification_deliveries.error_code),
+           family_contact = MAX(excluded.family_contact, notification_deliveries.family_contact),
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        input.providerId,
+        input.userId ?? null,
+        input.alertId ?? null,
+        input.contactId ?? null,
+        input.channel,
+        input.status,
+        input.errorCode ?? null,
+        input.familyContact ? 1 : 0,
+        now,
+        now
+      );
+    this.reconcileFamilyAlertForDelivery(input.providerId);
+  }
+
+  updateNotificationDeliveryStatus(
+    providerId: string,
+    status: NotificationDeliveryStatusRecord['status'],
+    errorCode?: string
+  ): NotificationDeliveryStatusRecord | undefined {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO notification_deliveries
+          (provider_id, status, error_code, family_contact, created_at, updated_at)
+         VALUES (?, ?, ?, 0, ?, ?)
+         ON CONFLICT(provider_id) DO UPDATE SET
+           status = CASE
+             WHEN notification_deliveries.status IN (
+               'delivered', 'read', 'failed', 'undelivered', 'canceled'
+             )
+               THEN notification_deliveries.status
+             ELSE excluded.status
+           END,
+           error_code = COALESCE(excluded.error_code, notification_deliveries.error_code),
+           updated_at = excluded.updated_at`
+      )
+      .run(providerId, status, errorCode ?? null, now, now);
+
+    this.reconcileFamilyAlertForDelivery(providerId);
+    const row = this.db
+      .prepare('SELECT * FROM notification_deliveries WHERE provider_id = ?')
+      .get(providerId);
+    return row ? this.rowToNotificationDeliveryStatus(row) : undefined;
+  }
+
+  listNotificationDeliveryStatuses(userId: string, limit = 100): NotificationDeliveryStatusRecord[] {
+    const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+    return this.db
+      .prepare(
+        `SELECT * FROM notification_deliveries
+         WHERE user_id = ? AND channel IN ('whatsapp', 'sms')
+         ORDER BY updated_at DESC
+         LIMIT ?`
+      )
+      .all(userId, safeLimit)
+      .map((row) => this.rowToNotificationDeliveryStatus(row))
+      .filter((row): row is NotificationDeliveryStatusRecord => row !== undefined);
+  }
+
+  savePushDevice(input: Pick<PushDeviceRecord, 'userId' | 'token' | 'platform'>): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO push_devices (token, user_id, platform, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(token) DO UPDATE SET
+           user_id = excluded.user_id,
+           platform = excluded.platform,
+           updated_at = excluded.updated_at`
+      )
+      .run(input.token, input.userId, input.platform, now, now);
+  }
+
+  listPushDevices(userId: string): PushDeviceRecord[] {
+    return this.db
+      .prepare('SELECT * FROM push_devices WHERE user_id = ? ORDER BY updated_at DESC')
+      .all(userId)
+      .map((row) => ({
+        userId: asString(row.user_id),
+        token: asString(row.token),
+        platform: 'android' as const,
+        createdAt: asString(row.created_at),
+        updatedAt: asString(row.updated_at),
+      }));
+  }
+
+  removePushDevice(userId: string, token: string): boolean {
+    const result = this.db
+      .prepare('DELETE FROM push_devices WHERE user_id = ? AND token = ?')
+      .run(userId, token);
+    return Number(result.changes) > 0;
+  }
+
+  removePushDeviceByToken(token: string): boolean {
+    const result = this.db.prepare('DELETE FROM push_devices WHERE token = ?').run(token);
+    return Number(result.changes) > 0;
+  }
+
+  private reconcileFamilyAlertForDelivery(providerId: string): void {
+    const delivery = this.db
+      .prepare(
+        `SELECT user_id, alert_id FROM notification_deliveries
+         WHERE provider_id = ? AND family_contact = 1 AND status IN ('delivered', 'read')`
+      )
+      .get(providerId);
+    const userId = asOptString(delivery?.user_id ?? null);
+    const alertId = asOptString(delivery?.alert_id ?? null);
+    if (!userId || !alertId) return;
+
+    const alert = this.getAlertById(alertId);
+    if (!alert || alert.userId !== userId || alert.familyNotified) return;
+
+    const row = this.db
+      .prepare('SELECT channel FROM notification_deliveries WHERE provider_id = ?')
+      .get(providerId);
+    const channel = asOptString(row?.channel ?? null);
+    const channels = new Set(alert.channels);
+    if (channel === 'whatsapp' || channel === 'sms') channels.add(channel);
+    const updatedAt = new Date().toISOString();
+    const updatedAlert: Alert = {
+      ...alert,
+      channels: Array.from(channels),
+      familyNotified: true,
+      familyNotifiedAt: updatedAt,
+      familyNotifiedBy: 'Twilio delivery receipt',
+    };
+    this.updateAlert(updatedAlert);
+  }
+
   // ─── Feature Toggles ────────────────────────────────────────────────────────
 
   private rowToFeatures(row: Row): FeatureToggles {
@@ -1762,7 +2009,7 @@ export class SqliteStore {
       hospitalSharing: asBool(row.hospital_sharing),
       emergencyCheckin: asBool(row.emergency_checkin),
       familyAlertsWhatsapp: asBool(row.family_alerts_whatsapp),
-      familyAlertsSms: asBool(row.family_alerts_sms),
+      familyAlertsEmail: asBool(row.family_alerts_email),
       hospitalAlertsWhatsapp: asBool(row.hospital_alerts_whatsapp),
       dailyReminders: asBool(row.daily_reminders),
       sleepTracking: asBool(row.sleep_tracking),
@@ -1782,9 +2029,9 @@ export class SqliteStore {
       .prepare(
         `INSERT OR REPLACE INTO feature_toggles
           (user_id, health_connect_sync, ai_predictions, hospital_sharing, emergency_checkin,
-           family_alerts_whatsapp, family_alerts_sms, hospital_alerts_whatsapp, daily_reminders,
+           family_alerts_whatsapp, family_alerts_sms, family_alerts_email, hospital_alerts_whatsapp, daily_reminders,
            sleep_tracking, nutrition_tracking, ramadan_mode, gemini_chat)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         features.userId,
@@ -1793,7 +2040,8 @@ export class SqliteStore {
         features.hospitalSharing ? 1 : 0,
         features.emergencyCheckin ? 1 : 0,
         features.familyAlertsWhatsapp ? 1 : 0,
-        features.familyAlertsSms ? 1 : 0,
+        0,
+        features.familyAlertsEmail ? 1 : 0,
         features.hospitalAlertsWhatsapp ? 1 : 0,
         features.dailyReminders ? 1 : 0,
         features.sleepTracking ? 1 : 0,
@@ -1808,7 +2056,8 @@ export class SqliteStore {
       hospital_sharing: features.hospitalSharing,
       emergency_checkin: features.emergencyCheckin,
       family_alerts_whatsapp: features.familyAlertsWhatsapp,
-      family_alerts_sms: features.familyAlertsSms,
+      family_alerts_sms: false,
+      family_alerts_email: features.familyAlertsEmail,
       hospital_alerts_whatsapp: features.hospitalAlertsWhatsapp,
       daily_reminders: features.dailyReminders,
       sleep_tracking: features.sleepTracking,

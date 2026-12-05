@@ -99,14 +99,9 @@ export function AddCustomerModal({ open, onClose, onCreateCustomer }: Props) {
       return;
     }
 
-    const asciiSlug =
-      cleanName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '.')
-        .replace(/^\.+|\.+$/g, '') || 'patient';
     const cleanEmail =
       email.trim().toLowerCase() ||
-      `${asciiSlug}.${Date.now().toString().slice(-5)}@patient.sa`;
+      `patient.${Date.now()}@example.invalid`;
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError(t.addModal.errEmailInvalid);
