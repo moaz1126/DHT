@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "turbo dev",
     "dev:push": "pnpm --filter @dht/api worker:push:dev",
-    "build:mobile": "pnpm --filter @dht/mobile build",
-    "build": "turbo build",
+    "build:mobile": "cd apps/mobile/android && JAVA_HOME='/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home' PATH='/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home/bin:/opt/homebrew/bin:/usr/bin:/bin' ./gradlew :app:assembleDebug",    "build": "turbo build",
     "start": "turbo start",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
