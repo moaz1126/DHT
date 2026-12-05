@@ -66,6 +66,7 @@ import {
   consumeNativePushIntent,
   requestNativePushToken,
 } from './services/pushNotificationBridge.js';
+import { requestNativeSosLocation, type SosLocation } from './services/locationBridge.js';
 import { LoginOnboardingScreen } from './screens/LoginOnboardingScreen.js';
 import { HomeScreen } from './screens/HomeScreen.js';
 import {
@@ -203,28 +204,30 @@ interface NavigatorGeoLike {
   };
 }
 
-function getOptionalLocation(): Promise<{
-  latitude?: number;
-  longitude?: number;
-  accuracyMeters?: number;
+async function getOptionalLocation(): Promise<{
+  location: Partial<SosLocation>;
+  attached: boolean;
 }> {
+  try {
+    const nativeLocation = await requestNativeSosLocation();
+    if (nativeLocation) return { location: nativeLocation, attached: true };
+  } catch {
+    return { location: {}, attached: false };
+  }
+
+  const nav = (globalThis as { navigator?: NavigatorGeoLike }).navigator;
+  const getPos = nav?.geolocation?.getCurrentPosition;
+  if (typeof getPos !== 'function') return { location: {}, attached: false };
+
   return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ location: {}, attached: false });
+    }, 3_000);
+
     try {
-      const nav = (globalThis as { navigator?: NavigatorGeoLike }).navigator;
-      const getPos = nav?.geolocation?.getCurrentPosition;
-      if (typeof getPos !== 'function') {
-        resolve({});
-        return;
-      }
-
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          resolve({});
-        }
-      }, 3_000);
-
       getPos.call(
         nav!.geolocation,
         (pos) => {
@@ -232,21 +235,27 @@ function getOptionalLocation(): Promise<{
           settled = true;
           clearTimeout(timer);
           resolve({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracyMeters: pos.coords.accuracy,
+            location: {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracyMeters: pos.coords.accuracy,
+            },
+            attached: true,
           });
         },
         () => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          resolve({});
+          resolve({ location: {}, attached: false });
         },
         { enableHighAccuracy: false, timeout: 2_500 }
       );
     } catch {
-      resolve({});
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ location: {}, attached: false });
     }
   });
 }
@@ -903,7 +912,7 @@ export function App() {
     setSosStatus(null);
     setGlobalError('');
 
-    const location = await getOptionalLocation();
+    const { location, attached: locationAttached } = await getOptionalLocation();
     const res = await triggerSosApi(profile.id, location);
     setSosBusy(false);
 
@@ -934,8 +943,12 @@ export function App() {
       familyPart = `${t.sosFamilySentSuffix} (${sentCount} ${t.sentCountLabel}, ${simCount} ${t.simulatedCountLabel})`;
     }
 
-    const fullMsg = `${hospitalPart} ${familyPart}`;
-    const hasWarning = failCount > 0 || (!hospitalNotified && sentCount === 0);
+    const locationPart = locationAttached
+      ? ` ${t.sosLocationAttached}`
+      : ` ${t.sosLocationNotAttached}`;
+    const fullMsg = `${hospitalPart} ${familyPart}${locationPart}`;
+    const hasWarning =
+      !locationAttached || failCount > 0 || (!hospitalNotified && sentCount === 0);
     setSosStatus({ ok: true, warn: hasWarning, text: fullMsg });
     setLastCheckInReply(fullMsg);
   }

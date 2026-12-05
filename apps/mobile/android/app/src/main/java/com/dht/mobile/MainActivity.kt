@@ -1,5 +1,6 @@
 package com.dht.mobile
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.PickVisualMediaRequest
@@ -22,6 +23,11 @@ class MainActivity : ComponentActivity() {
     ) { uri ->
         MediaBridge.onImagePicked(this, uri)
     }
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        LocationBridge.onLocationPermissionResult(this)
+    }
 
     fun requestHealthConnectPermissions(permissions: Set<String>) {
         healthConnectPermissionLauncher.launch(permissions)
@@ -30,6 +36,15 @@ class MainActivity : ComponentActivity() {
     fun launchImagePicker() {
         imagePickerLauncher.launch(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    fun requestLocationPermissions() {
+        locationPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
         )
     }
 

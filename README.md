@@ -113,7 +113,11 @@ is configured, DHT sends a template instead of text. The built-in `hello_world` 
 to test template sending with `WHATSAPP_TEMPLATE_LANGUAGE=en_US` and
 `WHATSAPP_TEMPLATE_INCLUDE_ALERT=false`. For SOS alerts outside the service window, create and get
 approval for a utility template whose body includes one placeholder (`{{1}}`), then set its exact
-name/language and `WHATSAPP_TEMPLATE_INCLUDE_ALERT=true` to pass the alert text into that placeholder.
+name/language and set `WHATSAPP_TEMPLATE_INCLUDE_ALERT=true` to pass non-emergency alert text into
+that placeholder. Emergency SOS always includes its full bilingual message (including a map link
+when location is available) in the template parameter. Therefore, the configured SOS template must
+include a matching body placeholder; if Meta rejects it, DHT tries Gmail when enabled and the
+contact has an email address.
 
 SMS alerts are disabled. The legacy SMS feature column is retained only for database
 compatibility and is forced off. Meta Cloud API acceptance is not a delivery receipt, so

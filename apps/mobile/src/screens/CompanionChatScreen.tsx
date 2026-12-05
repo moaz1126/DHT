@@ -1,4 +1,5 @@
-import { useState } from '@lynx-js/react';
+import { useEffect, useRef, useState } from '@lynx-js/react';
+import type { NodesRef } from '@lynx-js/types';
 import type { ChatMessage } from '@dht/types';
 import { strings, type Lang } from '../i18n/translations.js';
 import {
@@ -68,6 +69,21 @@ export function CompanionChatScreen({
   const [attachBusy, setAttachBusy] = useState(false);
   const [attachError, setAttachError] = useState('');
   const [copied, setCopied] = useState(false);
+  const scrollRef = useRef<NodesRef | null>(null);
+  const latestMessage = messages[messages.length - 1];
+
+  function scrollToLatest() {
+    scrollRef.current?.invoke({
+      method: 'scrollTo',
+      params: { offset: 1_000_000, smooth: true },
+      fail: ({ code }) =>
+        lynx.reportError(`AI chat auto-scroll failed (${code})`, { level: 'warning' }),
+    }).exec();
+  }
+
+  useEffect(() => {
+    scrollToLatest();
+  }, [messages.length, latestMessage?.id, latestMessage?.content, sending]);
 
   let latestAssistantIndex = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -151,7 +167,13 @@ export function CompanionChatScreen({
         boxSizing: 'border-box',
       }}
     >
-      <scroll-view className="dht-scroll" scroll-orientation="vertical" style={{ width: '100%' }}>
+      <scroll-view
+        className="dht-scroll"
+        scroll-orientation="vertical"
+        style={{ width: '100%' }}
+        ref={scrollRef}
+        bindcontentsizechanged={scrollToLatest}
+      >
         <view className="dht-scroll-inner">
           <view className="dht-card-soft-green">
             <view

@@ -79,3 +79,6 @@ ai photos
 messages scroll
 add it ti main dev
 gps
+settings
+
+a user with good stats

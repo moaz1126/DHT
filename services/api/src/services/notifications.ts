@@ -17,6 +17,7 @@ interface NotificationMeta {
   userId?: string;
   alertId?: string;
   familyContact?: boolean;
+  includeAlertInTemplate?: boolean;
 }
 
 function isConfiguredCredential(value: string): boolean {
@@ -157,6 +158,8 @@ export async function sendWhatsAppMessage(
   ) {
     try {
       const templateName = env.whatsappTemplateName.trim();
+      const includeAlertInTemplate =
+        meta.includeAlertInTemplate ?? env.whatsappTemplateIncludeAlert;
       const payload = templateName
         ? {
             messaging_product: 'whatsapp',
@@ -165,7 +168,7 @@ export async function sendWhatsAppMessage(
             template: {
               name: templateName,
               language: { code: env.whatsappTemplateLanguage },
-              ...(env.whatsappTemplateIncludeAlert
+              ...(includeAlertInTemplate
                 ? {
                     components: [
                       {
@@ -419,6 +422,7 @@ export async function notifyFamilyContacts(
       userId: alert.userId,
       alertId: alert.id,
       familyContact: true,
+      includeAlertInTemplate: alert.level === 'emergency',
     };
     const whatsappTarget = contact.whatsapp || contact.phone;
     let whatsappAccepted = false;

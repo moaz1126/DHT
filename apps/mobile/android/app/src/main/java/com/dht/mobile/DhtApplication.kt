@@ -18,6 +18,7 @@ class DhtApplication : Application() {
         LynxEnv.inst().registerModule("HealthConnectBridge", HealthConnectBridge::class.java)
         LynxEnv.inst().registerModule("AppSessionBridge", AppSessionBridge::class.java)
         LynxEnv.inst().registerModule("MediaBridge", MediaBridge::class.java)
+        LynxEnv.inst().registerModule("LocationBridge", LocationBridge::class.java)
         createNotificationChannels()
     }
 

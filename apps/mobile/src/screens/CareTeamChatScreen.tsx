@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from '@lynx-js/react';
+import type { NodesRef } from '@lynx-js/types';
 import type { CareMessage, CareThreadSummary } from '@dht/types';
 import { getCareMessagesApi, getCareThreadsApi, sendCareMessageApi } from '../services/apiClient.js';
 import { strings, type Lang } from '../i18n/translations.js';
@@ -22,7 +23,22 @@ export function CareTeamChatScreen({ lang, userId, onUnreadCleared }: Props) {
   const [error, setError] = useState('');
   const [inputResetKey, setInputResetKey] = useState(0);
   const activeRef = useRef<string | null>(null);
+  const scrollRef = useRef<NodesRef | null>(null);
+  const latestMessage = messages[messages.length - 1];
   activeRef.current = activeHospitalId;
+
+  function scrollToLatest() {
+    scrollRef.current?.invoke({
+      method: 'scrollTo',
+      params: { offset: 1_000_000, smooth: true },
+      fail: ({ code }) =>
+        lynx.reportError(`Care team chat auto-scroll failed (${code})`, { level: 'warning' }),
+    }).exec();
+  }
+
+  useEffect(() => {
+    scrollToLatest();
+  }, [activeHospitalId, messages.length, latestMessage?.id, latestMessage?.content]);
 
   useEffect(() => {
     if (!userId) return;
@@ -152,7 +168,13 @@ export function CareTeamChatScreen({ lang, userId, onUnreadCleared }: Props) {
         boxSizing: 'border-box',
       }}
     >
-      <scroll-view className="dht-scroll" scroll-orientation="vertical" style={{ width: '100%' }}>
+      <scroll-view
+        className="dht-scroll"
+        scroll-orientation="vertical"
+        style={{ width: '100%' }}
+        ref={scrollRef}
+        bindcontentsizechanged={scrollToLatest}
+      >
         <view className="dht-scroll-inner">
           <view className="dht-card-soft-green">
             <text className="dht-card-title" style={{ color: '#15803D', textAlign: isRtl ? 'right' : 'left' }}>

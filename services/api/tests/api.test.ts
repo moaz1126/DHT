@@ -496,6 +496,12 @@ test('WhatsApp falls back to Gmail email and never dispatches SMS', async () => 
     familyNotified: false,
     createdAt: new Date().toISOString(),
   };
+  const mapLink = 'https://maps.google.com/?q=24.7136,46.6753';
+  const locationAlert = {
+    ...alert,
+    message: `${alert.message} | Location: ${mapLink}`,
+    messageAr: `${alert.messageAr} الموقع: ${mapLink}`,
+  };
   const contacts = [
     {
       id: 'ec-1',
@@ -639,6 +645,21 @@ test('WhatsApp falls back to Gmail email and never dispatches SMS', async () => 
       'Urgent SOS test'
     );
 
+    env.whatsappTemplateIncludeAlert = false;
+    const locationTemplateDelivery = await notifyFamilyContacts(contacts, locationAlert, {
+      whatsappEnabled: true,
+      emailEnabled: false,
+    });
+    assert.equal(locationTemplateDelivery.length, 1);
+    assert.equal(locationTemplateDelivery[0].status, 'accepted');
+    const locationTemplatePayload = JSON.parse(metaPayload) as {
+      template: { components: { parameters: { text: string }[] }[] };
+    };
+    assert.match(
+      locationTemplatePayload.template.components[0]?.parameters[0]?.text ?? '',
+      /Location: https:\/\/maps\.google\.com\/\?q=24\.7136,46\.6753/
+    );
+
     let callCount = 0;
     let gmailRequestBody = '';
     let gmailRequestUrl = '';
@@ -693,7 +714,7 @@ test('WhatsApp falls back to Gmail email and never dispatches SMS', async () => 
       });
     }) as typeof fetch;
 
-    const waFailThenEmail = await notifyFamilyContacts(contacts, alert, {
+    const waFailThenEmail = await notifyFamilyContacts(contacts, locationAlert, {
       whatsappEnabled: true,
       emailEnabled: true,
     });
@@ -728,6 +749,7 @@ test('WhatsApp falls back to Gmail email and never dispatches SMS', async () => 
     const decodedBody = Buffer.from(encodedBody, 'base64').toString('utf8');
     assert.ok(decodedBody.indexOf('تنبيه DHT') < decodedBody.indexOf('English:'));
     assert.ok(decodedBody.indexOf('English:') < decodedBody.indexOf('Urgent SOS test'));
+    assert.ok(decodedBody.includes(mapLink));
     assert.match(decodedBody, /يرجى التحقق من المريض فوراً/);
 
     const invalidRes = await sendWhatsAppMessage('12', 'hello');
@@ -1394,6 +1416,14 @@ test('in-process Express API covers auth, RBAC, CORS, contacts, ping-family, AI 
     assert.match(sosBody.alert.messageAr, /تم تفعيل نداء الطوارئ/);
     assert.match(sosBody.alert.messageAr, /ملاحظة: Chest tightness/);
     assert.match(sosBody.alert.message, /Note: Chest tightness/);
+    assert.match(
+      sosBody.alert.message,
+      /Location: https:\/\/maps\.google\.com\/\?q=24\.7136,46\.6753/
+    );
+    assert.match(
+      sosBody.alert.messageAr,
+      /الموقع: https:\/\/maps\.google\.com\/\?q=24\.7136,46\.6753/
+    );
 
     // Hospital list patients returns timeline + notes; ping-family returns deliveries
     const listRes = await injectRequest(app, {
